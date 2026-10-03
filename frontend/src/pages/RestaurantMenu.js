@@ -9,20 +9,30 @@ import DeleteIcon from "@mui/icons-material/Delete";
 export default function RestaurantMenu() {
   const [menuItems, setMenuItems] = useState([]);
   const [form, setForm] = useState({ name: "", price: "", description: "" });
-  const [imageFile, setImageFile] = useState(null);      // ✅ image file
-  const [imagePreview, setImagePreview] = useState(""); // ✅ preview URL
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  useEffect(() => { fetchMenu(); }, []);
+  // Get restaurant ID from localStorage (make sure to save it here when the restaurant logs in)
+  const restaurantId = localStorage.getItem("restaurantId");
 
+  useEffect(() => {
+    if (restaurantId) {
+      fetchMenu();
+    } else {
+      setError("Restaurant ID not found. Please log in again.");
+    }
+  }, [restaurantId]);
+
+  // ✅ Fetch menu items specific to this restaurant using your restaurantRoutes endpoint
   const fetchMenu = async () => {
     try {
       setLoading(true);
-      const res = await axios.get("http://localhost:5000/api/menu");
+      const res = await axios.get(`http://localhost:5000/api/restaurants/${restaurantId}/menu`);
       setMenuItems(res.data);
-    } catch {
+    } catch (err) {
       setError("Failed to load menu.");
     } finally {
       setLoading(false);
@@ -33,12 +43,11 @@ export default function RestaurantMenu() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  // ✅ Handle image selection
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
       setImageFile(file);
-      setImagePreview(URL.createObjectURL(file)); // show preview
+      setImagePreview(URL.createObjectURL(file));
     }
   };
 
@@ -48,19 +57,26 @@ export default function RestaurantMenu() {
       return;
     }
 
+    if (!restaurantId) {
+      setError("Missing restaurant ID.");
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
 
-      // ✅ Use FormData to send image + text together
       const formData = new FormData();
       formData.append("name", form.name);
       formData.append("price", form.price);
       formData.append("description", form.description);
+      formData.append("restaurant", restaurantId); // 👈 Pass the restaurant ID here!
+      
       if (imageFile) {
         formData.append("image", imageFile);
       }
 
+      // Send to your menu route (which saves the item with the restaurant ref)
       const res = await axios.post("http://localhost:5000/api/menu", formData, {
         headers: { "Content-Type": "multipart/form-data" }
       });
@@ -70,7 +86,7 @@ export default function RestaurantMenu() {
       setImageFile(null);
       setImagePreview("");
       setSuccess("Item added successfully!");
-    } catch {
+    } catch (err) {
       setError("Failed to add item.");
     } finally {
       setLoading(false);
@@ -82,7 +98,7 @@ export default function RestaurantMenu() {
       await axios.delete(`http://localhost:5000/api/menu/${id}`);
       setMenuItems(menuItems.filter((item) => item._id !== id));
       setSuccess("Item deleted successfully!");
-    } catch {
+    } catch (err) {
       setError("Failed to delete item.");
     }
   };
@@ -114,7 +130,7 @@ export default function RestaurantMenu() {
               value={form.description} onChange={handleChange} />
           </Grid>
 
-          {/* ✅ Image Upload */}
+          {/* Image Upload */}
           <Grid item xs={12}>
             <Button variant="outlined" component="label"
               sx={{ textTransform: "none", mr: 2 }}>
@@ -122,7 +138,6 @@ export default function RestaurantMenu() {
               <input type="file" accept="image/*" hidden onChange={handleImageChange} />
             </Button>
 
-            {/* ✅ Image Preview */}
             {imagePreview && (
               <Box sx={{ mt: 2, display: "inline-block" }}>
                 <img
@@ -153,7 +168,6 @@ export default function RestaurantMenu() {
         {menuItems.map((item) => (
           <Grid item xs={12} md={4} key={item._id}>
             <Card sx={{ borderRadius: 3, boxShadow: 3 }}>
-              {/* ✅ Show image if exists */}
               {item.image && (
                 <CardMedia
                   component="img"

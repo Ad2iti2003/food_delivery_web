@@ -8,13 +8,16 @@ const Menu = require("../models/Menu");
 // ==============================
 router.post("/", async (req, res) => {
   try {
-    const restaurant = new Restaurant(req.body);
-    const savedRestaurant = await restaurant.save();
+    const newRestaurant = new Restaurant(req.body);
+    const savedRestaurant = await newRestaurant.save(); // 👈 This writes it to MongoDB
     res.status(201).json(savedRestaurant);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Error saving restaurant:", error);
+    res.status(500).json({ message: "Server error" });
   }
 });
+
+module.exports = router;
 
 // ==============================
 // Get All Restaurants

@@ -12,6 +12,12 @@ const restaurantSchema = new mongoose.Schema(
     ref: "User"
   },
 
+  email: {
+    type: String,
+    required: true,
+    unique: true
+  },
+
   address: {
     type: String,
     required: true
