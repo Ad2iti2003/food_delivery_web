@@ -29,6 +29,11 @@ const restaurantSchema = new mongoose.Schema(
 
   cuisine: {
     type: String
+  },
+
+  // 👈 Add this field to store the uploaded image path
+  image: {
+    type: String
   }
 
 },

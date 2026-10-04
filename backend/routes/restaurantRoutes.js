@@ -86,4 +86,14 @@ router.get("/:id/menu", async (req, res) => {
   }
 });
 
+// Add this to your backend/routes/restaurantRoutes.js if it's missing
+router.get("/", async (req, res) => {
+  try {
+    const restaurants = await Restaurant.find({});
+    res.status(200).json(restaurants);
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching restaurants" });
+  }
+});
+
 module.exports = router;
