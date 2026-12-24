@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Box,
   Button,
@@ -24,15 +24,33 @@ import axios from "axios";
 export default function Register() {
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     phone: "",
     address: "",
+    city: "",
+    state: "",
+    pincode: "",
+    cuisine: "",
     password: "",
     role: "user"
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const roleParam = params.get("role");
+    const addrParam = params.get("address");
+    if (roleParam === "restaurant" || addrParam) {
+      setFormData((prev) => ({
+        ...prev,
+        role: roleParam === "restaurant" ? "restaurant" : prev.role,
+        address: addrParam || prev.address
+      }));
+    }
+  }, [location.search]);
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -53,7 +71,7 @@ export default function Register() {
 
     console.log("Form Data:", formData);   // ✅ Debug
 
-    const { name, email, phone, address, password, role } = formData;
+    const { name, email, phone, address, city, state, pincode, cuisine, password, role } = formData;
 
     if (!name || !email || !password) {
       return alert("Please fill all required fields");
@@ -78,6 +96,10 @@ export default function Register() {
           email: email.trim(),
           phone: phone.trim(),
           address: address.trim(),
+          city: city.trim(),
+          state: state.trim(),
+          pincode: pincode.trim(),
+          cuisine: cuisine.trim(),
           password,
           role
         }
@@ -85,13 +107,21 @@ export default function Register() {
 
       console.log("Server Response:", response.data); // ✅ Debug
 
-      alert("Account created successfully!");
+      alert(
+        role === "restaurant"
+          ? "Restaurant account and profile created successfully!"
+          : "Account created successfully!"
+      );
 
       setFormData({
         name: "",
         email: "",
         phone: "",
         address: "",
+        city: "",
+        state: "",
+        pincode: "",
+        cuisine: "",
         password: "",
         role: "user"
       });
@@ -138,7 +168,7 @@ export default function Register() {
           {/* Name */}
           <TextField
             fullWidth
-            label="Full Name"
+            label={formData.role === "restaurant" ? "Restaurant Name" : "Full Name"}
             name="name"
             margin="normal"
             value={formData.name}
@@ -194,14 +224,18 @@ export default function Register() {
           {/* Address */}
           <TextField
             fullWidth
-            label="Delivery Address"
+            label={formData.role === "restaurant" ? "Restaurant Address" : "Delivery Address"}
             name="address"
             margin="normal"
             value={formData.address}
             onChange={handleChange}
             multiline
             rows={2}
-            placeholder="House no, Street, City, State"
+            placeholder={
+              formData.role === "restaurant"
+                ? "Shop no, Street, City, State"
+                : "House no, Street, City, State"
+            }
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
@@ -210,6 +244,47 @@ export default function Register() {
               )
             }}
           />
+
+          {/* Extra fields only for restaurant accounts */}
+          {formData.role === "restaurant" && (
+            <>
+              <TextField
+                fullWidth
+                label="Cuisine Type (optional)"
+                name="cuisine"
+                margin="normal"
+                value={formData.cuisine}
+                onChange={handleChange}
+                placeholder="e.g. North Indian, Chinese, Italian"
+              />
+              <Box sx={{ display: "flex", gap: 1.5 }}>
+                <TextField
+                  fullWidth
+                  label="City"
+                  name="city"
+                  margin="normal"
+                  value={formData.city}
+                  onChange={handleChange}
+                />
+                <TextField
+                  fullWidth
+                  label="State"
+                  name="state"
+                  margin="normal"
+                  value={formData.state}
+                  onChange={handleChange}
+                />
+              </Box>
+              <TextField
+                fullWidth
+                label="Pincode"
+                name="pincode"
+                margin="normal"
+                value={formData.pincode}
+                onChange={handleChange}
+              />
+            </>
+          )}
 
           {/* Password */}
           <TextField

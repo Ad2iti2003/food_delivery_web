@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Box,
   Typography,
@@ -15,54 +15,120 @@ import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import EditIcon from "@mui/icons-material/Edit";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 
+const EMPTY_PROFILE = {
+  name: "",
+  email: "",
+  phone: "",
+  cuisine: "",
+  openingHours: "",
+  address: "",
+  landmark: "",
+  city: "",
+  state: "",
+  pincode: "",
+  latitude: "",
+  longitude: "",
+  image: ""
+};
+
 export default function RestaurantProfile() {
-  const [profile, setProfile] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    address: "",
-    image: ""
-  });
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
+  const [savedProfile, setSavedProfile] = useState(null);
+  const [hasProfile, setHasProfile] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
-  
-  // 👈 New state to track edit vs saved mode
   const [isEditing, setIsEditing] = useState(false);
 
-  // Load existing profile from MongoDB if restaurantId exists in localStorage
-  useEffect(() => {
-    const storedRestaurantId = localStorage.getItem("restaurantId");
-    if (storedRestaurantId) {
-      fetch(`http://localhost:5000/api/restaurant/${storedRestaurantId}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data) {
-            setProfile({
-              name: data.name || "",
-              email: data.email || "",
-              phone: data.phone || "",
-              address: data.address || "",
-              image: data.image || ""
-            });
-            if (data.image) {
-              setImagePreview(`http://localhost:5000${data.image}`);
-            }
-            // If data exists, default to view mode (Saved)
-            setIsEditing(false);
+  const loadProfile = useCallback(async () => {
+    const token = localStorage.getItem("token");
+    const storedUser = (() => {
+      try {
+        return JSON.parse(localStorage.getItem("user"));
+      } catch {
+        return null;
+      }
+    })();
+
+    if (!token) {
+      setFetching(false);
+      setMessage({ text: "Please log in again to manage your restaurant profile.", type: "error" });
+      return;
+    }
+
+    try {
+      setFetching(true);
+      const res = await fetch("http://localhost:5000/api/restaurant/my-profile", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const loaded = {
+          name: data.name || "",
+          email: data.email || "",
+          phone: data.phone || "",
+          cuisine: data.cuisine || "",
+          openingHours: data.openingHours || "",
+          address: data.address || "",
+          landmark: data.landmark || "",
+          city: data.city || "",
+          state: data.state || "",
+          pincode: data.pincode || "",
+          latitude: data.latitude ?? "",
+          longitude: data.longitude ?? "",
+          image: data.image || ""
+        };
+        setProfile(loaded);
+        setSavedProfile(loaded);
+        setHasProfile(true);
+        setImagePreview(data.image ? `http://localhost:5000${data.image}` : "");
+        setImageFile(null);
+        setIsEditing(false);
+
+        if (data._id) {
+          localStorage.setItem("restaurantId", data._id);
+          if (storedUser) {
+            localStorage.setItem(
+              "user",
+              JSON.stringify({ ...storedUser, restaurantId: data._id })
+            );
           }
-        })
-        .catch((err) => {
-          console.error("Error fetching restaurant profile:", err);
-          setIsEditing(true); // Default to editing if error/not found
+        }
+      } else if (res.status === 404) {
+        setHasProfile(false);
+        setSavedProfile(null);
+        localStorage.removeItem("restaurantId");
+        setProfile({
+          ...EMPTY_PROFILE,
+          name: storedUser?.name || "",
+          email: storedUser?.email || "",
+          phone: storedUser?.phone || ""
         });
-    } else {
-      // If no ID exists in localStorage, user needs to create one
-      setIsEditing(true);
+        setImagePreview("");
+        setImageFile(null);
+        setIsEditing(true);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setMessage({
+          text: errData.message || errData.msg || "Failed to load restaurant profile.",
+          type: "error"
+        });
+      }
+    } catch (err) {
+      console.error("Error fetching restaurant profile:", err);
+      setMessage({ text: "Error connecting to backend server.", type: "error" });
+    } finally {
+      setFetching(false);
     }
   }, []);
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
 
   const handleChange = (e) => {
     setProfile({
@@ -94,14 +160,33 @@ export default function RestaurantProfile() {
             `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`
           );
           const data = await response.json();
-          if (data && data.display_name) {
-            setProfile((prev) => ({ ...prev, address: data.display_name }));
+          if (data) {
+            const addr = data.address || {};
+            setProfile((prev) => ({
+              ...prev,
+              address: data.display_name || `Lat: ${latitude}, Lon: ${longitude}`,
+              city: addr.city || addr.town || addr.village || prev.city,
+              state: addr.state || prev.state,
+              pincode: addr.postcode || prev.pincode,
+              latitude,
+              longitude
+            }));
           } else {
-            setProfile((prev) => ({ ...prev, address: `Lat: ${latitude}, Lon: ${longitude}` }));
+            setProfile((prev) => ({
+              ...prev,
+              address: `Lat: ${latitude}, Lon: ${longitude}`,
+              latitude,
+              longitude
+            }));
           }
         } catch (error) {
           console.error("Geocoding error:", error);
-          setProfile((prev) => ({ ...prev, address: `Lat: ${latitude}, Lon: ${longitude}` }));
+          setProfile((prev) => ({
+            ...prev,
+            address: `Lat: ${latitude}, Lon: ${longitude}`,
+            latitude,
+            longitude
+          }));
         } finally {
           setLocating(false);
         }
@@ -115,46 +200,111 @@ export default function RestaurantProfile() {
     );
   };
 
+  const handleCancelEdit = () => {
+    if (savedProfile) {
+      setProfile(savedProfile);
+      setImagePreview(savedProfile.image ? `http://localhost:5000${savedProfile.image}` : "");
+    }
+    setImageFile(null);
+    setIsEditing(false);
+  };
+
   const handleSave = async () => {
+    if (!profile.name.trim() || !profile.email.trim()) {
+      setMessage({ text: "Restaurant name and email are required.", type: "error" });
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setMessage({ text: "Session expired. Please log in again.", type: "error" });
+      return;
+    }
+
     setLoading(true);
     setMessage({ text: "", type: "" });
 
     try {
-      const storedRestaurantId = localStorage.getItem("restaurantId");
-      const url = storedRestaurantId
-        ? `http://localhost:5000/api/restaurant/${storedRestaurantId}`
-        : "http://localhost:5000/api/restaurant";
-      const method = storedRestaurantId ? "PUT" : "POST";
+      const url = "http://localhost:5000/api/restaurant/my-profile";
+      const method = hasProfile ? "PUT" : "POST";
 
       const formData = new FormData();
-      formData.append("name", profile.name);
-      formData.append("email", profile.email);
+      formData.append("name", profile.name.trim());
+      formData.append("email", profile.email.trim());
       formData.append("phone", profile.phone);
+      formData.append("cuisine", profile.cuisine);
+      formData.append("openingHours", profile.openingHours);
       formData.append("address", profile.address);
+      formData.append("landmark", profile.landmark);
+      formData.append("city", profile.city);
+      formData.append("state", profile.state);
+      formData.append("pincode", profile.pincode);
+      if (profile.latitude !== "" && profile.longitude !== "") {
+        formData.append("latitude", profile.latitude);
+        formData.append("longitude", profile.longitude);
+      }
       if (imageFile) {
         formData.append("image", imageFile);
       }
 
       const response = await fetch(url, {
-        method: method,
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
         body: formData
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to save profile");
+        throw new Error(data.message || data.msg || "Failed to save profile");
       }
+
+      const updated = {
+        name: data.name || "",
+        email: data.email || "",
+        phone: data.phone || "",
+        cuisine: data.cuisine || "",
+        openingHours: data.openingHours || "",
+        address: data.address || "",
+        landmark: data.landmark || "",
+        city: data.city || "",
+        state: data.state || "",
+        pincode: data.pincode || "",
+        latitude: data.latitude ?? "",
+        longitude: data.longitude ?? "",
+        image: data.image || ""
+      };
+      setProfile(updated);
+      setSavedProfile(updated);
+      setHasProfile(true);
+      setImageFile(null);
+      setImagePreview(data.image ? `http://localhost:5000${data.image}` : "");
 
       if (data._id) {
         localStorage.setItem("restaurantId", data._id);
+        const storedUser = (() => {
+          try {
+            return JSON.parse(localStorage.getItem("user"));
+          } catch {
+            return null;
+          }
+        })();
+        if (storedUser) {
+          localStorage.setItem(
+            "user",
+            JSON.stringify({ ...storedUser, restaurantId: data._id })
+          );
+        }
       }
 
-      setMessage({ text: "Restaurant profile saved successfully in MongoDB!", type: "success" });
-      setIsEditing(false); // Switch back to "Saved / Edit" view mode
+      window.dispatchEvent(new Event("restaurantProfileUpdated"));
+      setMessage({ text: "Restaurant profile & address saved successfully!", type: "success" });
+      setIsEditing(false);
     } catch (error) {
       console.error("Error saving profile:", error);
-      setMessage({ text: "Failed to save profile. Check backend server.", type: "error" });
+      setMessage({ text: error.message || "Failed to save profile.", type: "error" });
     } finally {
       setLoading(false);
     }
@@ -165,8 +315,16 @@ export default function RestaurantProfile() {
     return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
   };
 
+  if (fetching) {
+    return (
+      <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+        <CircularProgress color="warning" />
+      </Box>
+    );
+  }
+
   return (
-    <Box sx={{ maxWidth: 750, mx: "auto", p: 3, mb: 6 }}>
+    <Box sx={{ maxWidth: 780, mx: "auto", p: 3, mb: 6 }}>
       {/* Page Header */}
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 4 }}>
         <Box>
@@ -174,12 +332,11 @@ export default function RestaurantProfile() {
             Restaurant profile
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Customers see these details when they find and order from you.
+            Your restaurant's own profile and store address — separate from other restaurants and customer accounts.
           </Typography>
         </Box>
 
-        {/* Top-right toggle button for Saved vs Edit */}
-        {!isEditing && (
+        {!isEditing && hasProfile && (
           <Button
             variant="outlined"
             startIcon={<EditIcon />}
@@ -192,7 +349,7 @@ export default function RestaurantProfile() {
       </Box>
 
       {message.text && (
-        <Alert severity={message.type} sx={{ mb: 3 }}>
+        <Alert severity={message.type} sx={{ mb: 3 }} onClose={() => setMessage({ text: "", type: "" })}>
           {message.text}
         </Alert>
       )}
@@ -242,23 +399,25 @@ export default function RestaurantProfile() {
               {profile.name || "My Restaurant"}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              {isEditing ? "Upload your restaurant logo or storefront image." : "Logo locked. Click 'Edit Profile' to change."}
+              {isEditing
+                ? "Upload your restaurant logo or storefront image."
+                : "Logo locked. Click 'Edit Profile' to change."}
             </Typography>
           </Box>
         </Box>
       </Paper>
 
-      {/* Contact Details Section */}
+      {/* Contact & Business Details Section */}
       <Paper elevation={0} sx={{ p: 4, mb: 3, borderRadius: 3, border: "1px solid #eaeaea" }}>
         <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
-          Contact details
+          Restaurant details
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-          We use these to send order alerts and receipts.
+          We use these to display your storefront and send order alerts.
         </Typography>
 
         <Grid container spacing={3}>
-          <Grid item xs={12}>
+          <Grid item xs={12} sm={6}>
             <TextField
               fullWidth
               label="Restaurant name"
@@ -273,7 +432,20 @@ export default function RestaurantProfile() {
           <Grid item xs={12} sm={6}>
             <TextField
               fullWidth
-              label="Email"
+              label="Cuisine type"
+              name="cuisine"
+              placeholder="e.g. North Indian, Chinese"
+              value={profile.cuisine}
+              onChange={handleChange}
+              disabled={!isEditing}
+              variant="outlined"
+            />
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField
+              fullWidth
+              label="Business email"
               name="email"
               value={profile.email}
               onChange={handleChange}
@@ -285,9 +457,22 @@ export default function RestaurantProfile() {
           <Grid item xs={12} sm={6}>
             <TextField
               fullWidth
-              label="Phone number"
+              label="Business phone"
               name="phone"
               value={profile.phone}
+              onChange={handleChange}
+              disabled={!isEditing}
+              variant="outlined"
+            />
+          </Grid>
+
+          <Grid item xs={12}>
+            <TextField
+              fullWidth
+              label="Opening hours"
+              name="openingHours"
+              placeholder="e.g. 10:00 AM - 11:00 PM"
+              value={profile.openingHours}
               onChange={handleChange}
               disabled={!isEditing}
               variant="outlined"
@@ -296,13 +481,13 @@ export default function RestaurantProfile() {
         </Grid>
       </Paper>
 
-      {/* Location Section */}
+      {/* Dedicated Restaurant Store Address Section */}
       <Paper elevation={0} sx={{ p: 4, mb: 4, borderRadius: 3, border: "1px solid #eaeaea" }}>
         <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
-          Location
+          Restaurant address (Pickup / Store Location)
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-          Delivery distance and time are calculated from this address.
+          Stored separately from customer delivery addresses. Used to calculate delivery distance and show your outlet location.
         </Typography>
 
         {isEditing && (
@@ -327,29 +512,84 @@ export default function RestaurantProfile() {
           </Box>
         )}
 
-        <TextField
-          fullWidth
-          label="Full address"
-          name="address"
-          multiline
-          rows={3}
-          value={profile.address}
-          onChange={handleChange}
-          disabled={!isEditing}
-          variant="outlined"
-        />
+        <Grid container spacing={3}>
+          <Grid item xs={12}>
+            <TextField
+              fullWidth
+              label="Full street address"
+              name="address"
+              multiline
+              rows={3}
+              value={profile.address}
+              onChange={handleChange}
+              disabled={!isEditing}
+              variant="outlined"
+            />
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField
+              fullWidth
+              label="Landmark (optional)"
+              name="landmark"
+              placeholder="e.g. Near City Mall"
+              value={profile.landmark}
+              onChange={handleChange}
+              disabled={!isEditing}
+              variant="outlined"
+            />
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField
+              fullWidth
+              label="City"
+              name="city"
+              value={profile.city}
+              onChange={handleChange}
+              disabled={!isEditing}
+              variant="outlined"
+            />
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField
+              fullWidth
+              label="State"
+              name="state"
+              value={profile.state}
+              onChange={handleChange}
+              disabled={!isEditing}
+              variant="outlined"
+            />
+          </Grid>
+
+          <Grid item xs={12} sm={6}>
+            <TextField
+              fullWidth
+              label="Pincode"
+              name="pincode"
+              value={profile.pincode}
+              onChange={handleChange}
+              disabled={!isEditing}
+              variant="outlined"
+            />
+          </Grid>
+        </Grid>
       </Paper>
 
-      {/* Action Button Bar: Shows Save Changes only when editing, otherwise shows Saved state */}
+      {/* Action Button Bar */}
       {isEditing && (
         <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 2 }}>
-          <Button
-            variant="outlined"
-            onClick={() => setIsEditing(false)}
-            sx={{ textTransform: "none", color: "#6b7280", borderColor: "#d1d5db" }}
-          >
-            Cancel
-          </Button>
+          {hasProfile && (
+            <Button
+              variant="outlined"
+              onClick={handleCancelEdit}
+              sx={{ textTransform: "none", color: "#6b7280", borderColor: "#d1d5db" }}
+            >
+              Cancel
+            </Button>
+          )}
           <Button
             variant="contained"
             onClick={handleSave}
@@ -364,12 +604,12 @@ export default function RestaurantProfile() {
               "&:hover": { backgroundColor: "#f57c00", boxShadow: "none" }
             }}
           >
-            {loading ? "Saving Changes..." : "SAVE CHANGES"}
+            {loading ? "Saving Changes..." : hasProfile ? "SAVE CHANGES" : "CREATE PROFILE"}
           </Button>
         </Box>
       )}
 
-      {!isEditing && (
+      {!isEditing && hasProfile && (
         <Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 1 }}>
           <CheckCircleIcon color="success" />
           <Typography variant="body1" sx={{ fontWeight: 600, color: "success.main" }}>

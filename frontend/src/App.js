@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Navbar from "./Components/Navbar";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -15,12 +15,28 @@ import ProtectedRoute from "./Components/ProtectedRoute";
 import Cart from "./pages/Cart"; 
 import MyOrders from "./pages/MyOrders";
 import AdminDashboard from "./pages/AdminDashboard"; // already imported
+import Restaurant from "./pages/Restaurant";
 
 
 
 
 
 
+
+function CustomerOnly({ children, restaurantRedirect }) {
+  const user = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
+  })();
+
+  if (user?.role === "restaurant") {
+    return <Navigate to={restaurantRedirect} replace />;
+  }
+  return children;
+}
 
 export default function App() {
   return (
@@ -34,17 +50,22 @@ export default function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/my-orders" element={
         <ProtectedRoute>
-        <MyOrders />
+          <CustomerOnly restaurantRedirect="/restaurant/orders">
+            <MyOrders />
+          </CustomerOnly>
         </ProtectedRoute>
         } />
 
         <Route path="/menu" element={<MenuPage />} />
+        <Route path="/restaurants/:id" element={<Restaurant />} />
 
         <Route
           path="/profile"
           element={
             <ProtectedRoute>
-              <Profile />
+              <CustomerOnly restaurantRedirect="/restaurant/profile">
+                <Profile />
+              </CustomerOnly>
             </ProtectedRoute>
           }
         />

@@ -6,13 +6,19 @@ const orderSchema = new mongoose.Schema({
     ref: "User",
     required: true
   },
+  restaurant: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Restaurant",
+    default: null
+  },
   items: [
     {
-      menuItem: { type: mongoose.Schema.Types.ObjectId, ref: "Menu" },
-      name:     { type: String },
-      price:    { type: Number },
-      quantity: { type: Number },
-      image:    { type: String }
+      menuItem:   { type: mongoose.Schema.Types.ObjectId, ref: "Menu" },
+      restaurant: { type: mongoose.Schema.Types.ObjectId, ref: "Restaurant", default: null },
+      name:       { type: String },
+      price:      { type: Number },
+      quantity:   { type: Number },
+      image:      { type: String }
     }
   ],
   totalPrice:      { type: Number, required: true },

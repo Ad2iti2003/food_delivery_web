@@ -75,6 +75,11 @@ export default function MyOrders() {
             alignItems: "center", flexWrap: "wrap", gap: 1
           }}>
             <Box>
+              {order.restaurant?.name && (
+                <Typography variant="subtitle1" fontWeight="bold">
+                  {order.restaurant.name}
+                </Typography>
+              )}
               <Typography variant="body2" color="text.secondary">
                 Order ID: {order._id.slice(-8).toUpperCase()}
               </Typography>
@@ -124,11 +129,17 @@ export default function MyOrders() {
             justifyContent: "space-between", alignItems: "center"
           }}>
             <Box>
+              {order.restaurant?.address && (
+                <Typography variant="body2" color="text.secondary">
+                  Restaurant: {order.restaurant.address}
+                  {order.restaurant.city ? `, ${order.restaurant.city}` : ""}
+                </Typography>
+              )}
               <Typography variant="body2" color="text.secondary">
-                📍 {order.deliveryAddress}
+                Delivery to: {order.deliveryAddress}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                💳 {order.paymentMethod}
+                Payment: {order.paymentMethod}
               </Typography>
             </Box>
             <Typography variant="h6" fontWeight="bold" color="orange">

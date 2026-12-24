@@ -19,6 +19,7 @@ router.get("/stats", adminAuth, async (req, res) => {
 
     const recentOrders = await Order.find()
       .populate("user", "name email")
+      .populate("restaurant", "name address city")
       .sort({ createdAt: -1 })
       .limit(5);
 
@@ -66,6 +67,7 @@ router.get("/orders", adminAuth, async (req, res) => {
   try {
     const orders = await Order.find()
       .populate("user", "name email")
+      .populate("restaurant", "name address city")
       .sort({ createdAt: -1 });
     res.json(orders);
   } catch (error) {

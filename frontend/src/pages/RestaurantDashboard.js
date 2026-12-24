@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 
 import {
@@ -11,7 +11,8 @@ import {
   Toolbar,
   Typography,
   AppBar,
-  CssBaseline
+  CssBaseline,
+  Divider
 } from "@mui/material";
 
 const drawerWidth = 240;
@@ -19,10 +20,48 @@ const drawerWidth = 240;
 export default function RestaurantDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [restaurantName, setRestaurantName] = useState("");
+
+  useEffect(() => {
+    const loadProfileName = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setRestaurantName("");
+        return;
+      }
+
+      try {
+        const res = await fetch("http://localhost:5000/api/restaurant/my-profile", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setRestaurantName(data.name || "");
+          if (data._id) {
+            localStorage.setItem("restaurantId", data._id);
+          }
+        } else {
+          setRestaurantName("");
+        }
+      } catch {
+        setRestaurantName("");
+      }
+    };
+
+    loadProfileName();
+    window.addEventListener("restaurantProfileUpdated", loadProfileName);
+    window.addEventListener("userUpdated", loadProfileName);
+    return () => {
+      window.removeEventListener("restaurantProfileUpdated", loadProfileName);
+      window.removeEventListener("userUpdated", loadProfileName);
+    };
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    localStorage.removeItem("restaurantId");
+    window.dispatchEvent(new Event("userUpdated"));
     navigate("/login");
   };
 
@@ -32,6 +71,14 @@ export default function RestaurantDashboard() {
     { text: "Orders", path: "/restaurant/orders" },
     { text: "Profile", path: "/restaurant/profile" }
   ];
+
+  const storedUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
+  })();
 
   return (
     <Box sx={{ display: "flex" }}>
@@ -45,10 +92,15 @@ export default function RestaurantDashboard() {
           backgroundColor: "orange"
         }}
       >
-        <Toolbar>
+        <Toolbar sx={{ justifyContent: "space-between" }}>
           <Typography variant="h6" noWrap>
-            Restaurant Panel
+            {restaurantName ? `${restaurantName} — Panel` : "Restaurant Panel"}
           </Typography>
+          {storedUser?.email && (
+            <Typography variant="body2" noWrap>
+              {storedUser.email}
+            </Typography>
+          )}
         </Toolbar>
       </AppBar>
 
@@ -66,6 +118,15 @@ export default function RestaurantDashboard() {
       >
         <Toolbar />
         <Box sx={{ overflow: "auto" }}>
+          <Box sx={{ px: 2, py: 1.5 }}>
+            <Typography variant="subtitle1" fontWeight="bold" noWrap>
+              {restaurantName || storedUser?.name || "My Restaurant"}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" noWrap display="block">
+              {storedUser?.email || ""}
+            </Typography>
+          </Box>
+          <Divider />
           <List>
             {menuItems.map((item) => (
               <ListItem key={item.text} disablePadding>

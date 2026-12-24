@@ -152,6 +152,7 @@ export default function AdminDashboard() {
                   <TableHead>
                     <TableRow sx={{ backgroundColor: "#fff8f0" }}>
                       <TableCell><strong>Order ID</strong></TableCell>
+                      <TableCell><strong>Restaurant</strong></TableCell>
                       <TableCell><strong>Customer</strong></TableCell>
                       <TableCell><strong>Items</strong></TableCell>
                       <TableCell><strong>Total</strong></TableCell>
@@ -163,6 +164,7 @@ export default function AdminDashboard() {
                     {stats?.recentOrders?.map((order) => (
                       <TableRow key={order._id} hover>
                         <TableCell>#{order._id.slice(-6).toUpperCase()}</TableCell>
+                        <TableCell>{order.restaurant?.name || "—"}</TableCell>
                         <TableCell>
                           {order.user?.name || "N/A"}<br />
                           <Typography variant="caption" color="text.secondary">
@@ -254,6 +256,7 @@ export default function AdminDashboard() {
                   <TableHead>
                     <TableRow sx={{ backgroundColor: "#fff8f0" }}>
                       <TableCell><strong>Order ID</strong></TableCell>
+                      <TableCell><strong>Restaurant</strong></TableCell>
                       <TableCell><strong>Customer</strong></TableCell>
                       <TableCell><strong>Items</strong></TableCell>
                       <TableCell><strong>Total</strong></TableCell>
@@ -266,6 +269,7 @@ export default function AdminDashboard() {
                     {orders.map((order) => (
                       <TableRow key={order._id} hover>
                         <TableCell>#{order._id.slice(-6).toUpperCase()}</TableCell>
+                        <TableCell>{order.restaurant?.name || "—"}</TableCell>
                         <TableCell>
                           {order.user?.name || "N/A"}<br />
                           <Typography variant="caption" color="text.secondary">

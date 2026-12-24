@@ -34,6 +34,7 @@ export default function Navbar() {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    localStorage.removeItem("restaurantId");
     setUser(null);
     window.dispatchEvent(new Event("userUpdated"));
     navigate("/login");
@@ -59,16 +60,23 @@ export default function Navbar() {
             <Button onClick={() => navigate("/restaurant")}>Restaurant Panel</Button>
           )}
 
-          {/* ✅ Cart icon with badge */}
-          <IconButton onClick={() => navigate("/cart")}>
-            <Badge badgeContent={totalItems} color="warning">
-              <ShoppingCartIcon sx={{ fontSize: 28, color: "orange" }} />
-            </Badge>
-          </IconButton>
+          {/* Cart icon only for customers / guests */}
+          {user?.role !== "restaurant" && (
+            <IconButton onClick={() => navigate("/cart")}>
+              <Badge badgeContent={totalItems} color="warning">
+                <ShoppingCartIcon sx={{ fontSize: 28, color: "orange" }} />
+              </Badge>
+            </IconButton>
+          )}
 
           {user ? (
             <>
-              <IconButton onClick={() => navigate("/profile")}>
+              <IconButton
+                onClick={() =>
+                  navigate(user.role === "restaurant" ? "/restaurant/profile" : "/profile")
+                }
+                title={user.role === "restaurant" ? "Restaurant Profile" : "Profile"}
+              >
                 <AccountCircleIcon sx={{ fontSize: 32, color: "orange" }} />
               </IconButton>
               <Button onClick={handleLogout} color="error">Logout</Button>

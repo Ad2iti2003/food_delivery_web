@@ -17,6 +17,7 @@ function MenuPage() {
         <thead>
           <tr>
             <th>Name</th>
+            <th>Restaurant</th>
             <th>Description</th>
             <th>Price</th>
           </tr>
@@ -25,6 +26,7 @@ function MenuPage() {
           {menu.map((item) => (
             <tr key={item._id}>
               <td>{item.name}</td>
+              <td>{item.restaurant?.name || "—"}</td>
               <td>{item.description}</td>
               <td>₹{item.price}</td>
             </tr>

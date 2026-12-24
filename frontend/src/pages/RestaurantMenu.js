@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   Box,
@@ -22,6 +23,7 @@ import {
   Paper
 } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
+import EditIcon from "@mui/icons-material/Edit";
 import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
 import ImageIcon from "@mui/icons-material/Image";
@@ -29,46 +31,83 @@ import CloseIcon from "@mui/icons-material/Close";
 
 const CATEGORIES = ["Starters", "Main Course", "Breads", "Desserts", "Beverages"];
 
+const EMPTY_FORM = {
+  name: "",
+  price: "",
+  category: "Starters",
+  description: "",
+  isVeg: true
+};
+
 export default function RestaurantMenu() {
+  const navigate = useNavigate();
   const [menuItems, setMenuItems] = useState([]);
   const [filteredItems, setFilteredItems] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
 
-  const [form, setForm] = useState({
-    name: "",
-    price: "",
-    category: "Starters",
-    description: "",
-    isVeg: true
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [editingItemId, setEditingItemId] = useState(null);
 
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const [missingProfile, setMissingProfile] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  
-  // Modal state
-  const [openAddModal, setOpenAddModal] = useState(false);
 
-  const restaurantId = localStorage.getItem("restaurantId");
+  // Modal state
+  const [openModal, setOpenModal] = useState(false);
+
+  const getAuthHeaders = () => {
+    const token = localStorage.getItem("token");
+    return { Authorization: `Bearer ${token}` };
+  };
+
+  const fetchMenu = useCallback(async () => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setError("Please log in again to manage your menu.");
+      return;
+    }
+
+    try {
+      setFetching(true);
+      setError("");
+      setMissingProfile(false);
+      const res = await axios.get("http://localhost:5000/api/menu/my-menu", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMenuItems(res.data);
+      setFilteredItems(res.data);
+    } catch (err) {
+      if (err.response?.status === 404) {
+        setMissingProfile(true);
+        setError("Please create your restaurant profile before adding menu items.");
+      } else {
+        setError(
+          err.response?.data?.message ||
+            "Couldn't load your menu. Check your connection and try again."
+        );
+      }
+    } finally {
+      setFetching(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (restaurantId) {
-      fetchMenu();
-    } else {
-      setError("Restaurant ID not found. Please log in again.");
-    }
-  }, [restaurantId]);
+    fetchMenu();
+  }, [fetchMenu]);
 
   useEffect(() => {
     let result = menuItems;
     if (searchQuery.trim()) {
-      result = result.filter((item) =>
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (item.description && item.description.toLowerCase().includes(searchQuery.toLowerCase()))
+      result = result.filter(
+        (item) =>
+          item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (item.description &&
+            item.description.toLowerCase().includes(searchQuery.toLowerCase()))
       );
     }
     if (selectedCategory !== "All") {
@@ -76,20 +115,6 @@ export default function RestaurantMenu() {
     }
     setFilteredItems(result);
   }, [searchQuery, selectedCategory, menuItems]);
-
-  const fetchMenu = async () => {
-    try {
-      setFetching(true);
-      setError("");
-      const res = await axios.get(`http://localhost:5000/api/restaurants/${restaurantId}/menu`);
-      setMenuItems(res.data);
-      setFilteredItems(res.data);
-    } catch (err) {
-      setError("Couldn't load your menu. Check your connection and try again.");
-    } finally {
-      setFetching(false);
-    }
-  };
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -103,14 +128,41 @@ export default function RestaurantMenu() {
     }
   };
 
-  const handleAddItem = async () => {
-    if (!form.name || !form.price) {
-      setError("Item name and price are required.");
-      return;
-    }
+  const handleOpenAddModal = () => {
+    setEditingItemId(null);
+    setForm(EMPTY_FORM);
+    setImageFile(null);
+    setImagePreview("");
+    setError("");
+    setOpenModal(true);
+  };
 
-    if (!restaurantId) {
-      setError("Missing restaurant ID.");
+  const handleOpenEditModal = (item) => {
+    setEditingItemId(item._id);
+    setForm({
+      name: item.name || "",
+      price: item.price ?? "",
+      category: item.category || "Starters",
+      description: item.description || "",
+      isVeg: item.isVeg !== false
+    });
+    setImageFile(null);
+    setImagePreview(item.image ? `http://localhost:5000${item.image}` : "");
+    setError("");
+    setOpenModal(true);
+  };
+
+  const handleCloseModal = () => {
+    setOpenModal(false);
+    setEditingItemId(null);
+    setForm(EMPTY_FORM);
+    setImageFile(null);
+    setImagePreview("");
+  };
+
+  const handleSaveItem = async () => {
+    if (!form.name.trim() || form.price === "") {
+      setError("Item name and price are required.");
       return;
     }
 
@@ -119,54 +171,72 @@ export default function RestaurantMenu() {
       setError("");
 
       const formData = new FormData();
-      formData.append("name", form.name);
+      formData.append("name", form.name.trim());
       formData.append("price", form.price);
       formData.append("category", form.category);
       formData.append("description", form.description);
       formData.append("isVeg", form.isVeg);
-      formData.append("restaurant", restaurantId);
-      
+
       if (imageFile) {
         formData.append("image", imageFile);
       }
 
-      const res = await axios.post("http://localhost:5000/api/menu", formData, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
+      if (editingItemId) {
+        const res = await axios.put(
+          `http://localhost:5000/api/menu/${editingItemId}`,
+          formData,
+          {
+            headers: {
+              ...getAuthHeaders(),
+              "Content-Type": "multipart/form-data"
+            }
+          }
+        );
 
-      const updatedMenu = [...menuItems, res.data];
-      setMenuItems(updatedMenu);
-      setFilteredItems(updatedMenu);
-      
-      setForm({ name: "", price: "", category: "Starters", description: "", isVeg: true });
-      setImageFile(null);
-      setImagePreview("");
-      setOpenAddModal(false);
-      setSuccess("Item added successfully!");
+        const updatedMenu = menuItems.map((i) =>
+          i._id === editingItemId ? res.data : i
+        );
+        setMenuItems(updatedMenu);
+        setSuccess("Menu item updated successfully!");
+      } else {
+        const res = await axios.post("http://localhost:5000/api/menu", formData, {
+          headers: {
+            ...getAuthHeaders(),
+            "Content-Type": "multipart/form-data"
+          }
+        });
+
+        setMenuItems([res.data, ...menuItems]);
+        setSuccess("Item added successfully!");
+      }
+
+      handleCloseModal();
     } catch (err) {
-      setError("Failed to add item.");
+      setError(
+        err.response?.data?.message ||
+          (editingItemId ? "Failed to update item." : "Failed to add item.")
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (item) => {
-    console.log("Item object clicked for deletion:", item); // Check browser console (F12) to see what ID field exists!
-    const itemId = item._id || item.id || item.menuId;
-    
+    const itemId = item._id || item.id;
     if (!itemId) {
-      setError("Item ID is missing from response object.");
+      setError("Item ID is missing.");
       return;
     }
 
     try {
-      await axios.delete(`http://localhost:5000/api/menu/${itemId}`);
-      const updatedMenu = menuItems.filter((i) => (i._id || i.id || i.menuId) !== itemId);
-      setMenuItems(updatedMenu);
-      setFilteredItems(updatedMenu);
+      setError("");
+      await axios.delete(`http://localhost:5000/api/menu/${itemId}`, {
+        headers: getAuthHeaders()
+      });
+      setMenuItems(menuItems.filter((i) => (i._id || i.id) !== itemId));
       setSuccess("Item deleted successfully!");
     } catch (err) {
-      setError("Failed to delete item.");
+      setError(err.response?.data?.message || "Failed to delete item.");
     }
   };
 
@@ -178,13 +248,14 @@ export default function RestaurantMenu() {
             Menu
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Dishes customers can order from you.
+            Manage only your restaurant's dishes. Other restaurants cannot modify your menu.
           </Typography>
         </Box>
         <Button
           variant="contained"
           startIcon={<AddIcon />}
-          onClick={() => setOpenAddModal(true)}
+          disabled={missingProfile}
+          onClick={handleOpenAddModal}
           sx={{
             backgroundColor: "#ff5722",
             fontWeight: "bold",
@@ -205,9 +276,15 @@ export default function RestaurantMenu() {
           severity="error"
           sx={{ mb: 3, borderRadius: 2 }}
           action={
-            <Button color="inherit" size="small" onClick={fetchMenu}>
-              Try again
-            </Button>
+            missingProfile ? (
+              <Button color="inherit" size="small" onClick={() => navigate("/restaurant/profile")}>
+                Go to Profile
+              </Button>
+            ) : (
+              <Button color="inherit" size="small" onClick={fetchMenu}>
+                Try again
+              </Button>
+            )
           }
         >
           {error}
@@ -267,27 +344,59 @@ export default function RestaurantMenu() {
           <CircularProgress color="warning" />
         </Box>
       ) : filteredItems.length === 0 ? (
-        <Paper elevation={0} sx={{ p: 6, textAlign: "center", borderRadius: 3, border: "1px dashed #d1d5db", backgroundColor: "#fafafa" }}>
+        <Paper
+          elevation={0}
+          sx={{
+            p: 6,
+            textAlign: "center",
+            borderRadius: 3,
+            border: "1px dashed #d1d5db",
+            backgroundColor: "#fafafa"
+          }}
+        >
           <Typography variant="h6" color="text.secondary" gutterBottom>
-            No dishes found in your menu.
+            {missingProfile
+              ? "Complete your restaurant profile first."
+              : "No dishes found in your menu."}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Click "Add item" to start building your restaurant catalog.
+            {missingProfile
+              ? "Set up your restaurant details so your menu stays linked to your account."
+              : 'Click "Add item" to start building your restaurant catalog.'}
           </Typography>
-          <Button
-            variant="outlined"
-            startIcon={<AddIcon />}
-            onClick={() => setOpenAddModal(true)}
-            sx={{ textTransform: "none", borderColor: "#ff5722", color: "#ff5722" }}
-          >
-            Add your first item
-          </Button>
+          {missingProfile ? (
+            <Button
+              variant="contained"
+              onClick={() => navigate("/restaurant/profile")}
+              sx={{ textTransform: "none", backgroundColor: "#ff9800" }}
+            >
+              Set up profile
+            </Button>
+          ) : (
+            <Button
+              variant="outlined"
+              startIcon={<AddIcon />}
+              onClick={handleOpenAddModal}
+              sx={{ textTransform: "none", borderColor: "#ff5722", color: "#ff5722" }}
+            >
+              Add your first item
+            </Button>
+          )}
         </Paper>
       ) : (
         <Grid container spacing={3}>
           {filteredItems.map((item, index) => (
-            <Grid item xs={12} sm={6} md={4} key={item._id || item.id || item.menuId || index}>
-              <Card sx={{ borderRadius: 3, boxShadow: "0 2px 8px rgba(0,0,0,0.06)", border: "1px solid #eaeaea", height: "100%", display: "flex", flexDirection: "column" }}>
+            <Grid item xs={12} sm={6} md={4} key={item._id || item.id || index}>
+              <Card
+                sx={{
+                  borderRadius: 3,
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
+                  border: "1px solid #eaeaea",
+                  height: "100%",
+                  display: "flex",
+                  flexDirection: "column"
+                }}
+              >
                 {item.image ? (
                   <CardMedia
                     component="img"
@@ -297,21 +406,48 @@ export default function RestaurantMenu() {
                     sx={{ objectFit: "cover" }}
                   />
                 ) : (
-                  <Box sx={{ height: 140, backgroundColor: "#f3f4f6", display: "flex", alignItems: "center", justifyContent: "center", color: "#9ca3af" }}>
+                  <Box
+                    sx={{
+                      height: 140,
+                      backgroundColor: "#f3f4f6",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "#9ca3af"
+                    }}
+                  >
                     <ImageIcon sx={{ fontSize: 40 }} />
                   </Box>
                 )}
-                <CardContent sx={{ flexGrow: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", p: 2.5 }}>
+                <CardContent
+                  sx={{
+                    flexGrow: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    p: 2.5
+                  }}
+                >
                   <Box>
-                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 1 }}>
+                    <Box
+                      sx={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        mb: 1
+                      }}
+                    >
                       <Typography variant="h6" sx={{ fontWeight: 600, fontSize: "1.1rem" }}>
                         {item.name}
                       </Typography>
-                      <Typography variant="h6" sx={{ fontWeight: 700, color: "#2e7d32", fontSize: "1rem" }}>
+                      <Typography
+                        variant="h6"
+                        sx={{ fontWeight: 700, color: "#2e7d32", fontSize: "1rem" }}
+                      >
                         ₹{item.price}
                       </Typography>
                     </Box>
-                    
+
                     <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
                       <Chip
                         label={item.category || "General"}
@@ -327,13 +463,44 @@ export default function RestaurantMenu() {
                       />
                     </Box>
 
-                    <Typography variant="body2" color="text.secondary" sx={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden"
+                      }}
+                    >
                       {item.description || "No description provided."}
                     </Typography>
                   </Box>
 
-                  <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2, pt: 1, borderTop: "1px solid #f1f1f1" }}>
-                    <IconButton size="small" color="error" onClick={() => handleDelete(item)}>
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "flex-end",
+                      gap: 1,
+                      mt: 2,
+                      pt: 1,
+                      borderTop: "1px solid #f1f1f1"
+                    }}
+                  >
+                    <IconButton
+                      size="small"
+                      color="primary"
+                      title="Edit item"
+                      onClick={() => handleOpenEditModal(item)}
+                    >
+                      <EditIcon fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      title="Delete item"
+                      onClick={() => handleDelete(item)}
+                    >
                       <DeleteIcon fontSize="small" />
                     </IconButton>
                   </Box>
@@ -345,15 +512,19 @@ export default function RestaurantMenu() {
       )}
 
       <Dialog
-        open={openAddModal}
-        onClose={() => setOpenAddModal(false)}
+        open={openModal}
+        onClose={handleCloseModal}
         maxWidth="sm"
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pb: 1 }}>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>Add Menu Item</Typography>
-          <IconButton onClick={() => setOpenAddModal(false)} size="small">
+        <DialogTitle
+          sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", pb: 1 }}
+        >
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>
+            {editingItemId ? "Edit Menu Item" : "Add Menu Item"}
+          </Typography>
+          <IconButton onClick={handleCloseModal} size="small">
             <CloseIcon />
           </IconButton>
         </DialogTitle>
@@ -385,7 +556,7 @@ export default function RestaurantMenu() {
               <>
                 <ImageIcon sx={{ fontSize: 36, color: "#64748b", mb: 1 }} />
                 <Typography variant="body2" sx={{ fontWeight: 600, color: "#334155" }}>
-                  Add a photo
+                  {editingItemId ? "Replace photo" : "Add a photo"}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   JPG or PNG, up to 2 MB. Dishes with photos get more orders.
@@ -461,7 +632,11 @@ export default function RestaurantMenu() {
             </Grid>
 
             <Grid item xs={12}>
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1, fontWeight: 600 }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: "block", mb: 1, fontWeight: 600 }}
+              >
                 Dietary preference
               </Typography>
               <Box sx={{ display: "flex", gap: 2 }}>
@@ -478,7 +653,7 @@ export default function RestaurantMenu() {
                     "&:hover": { backgroundColor: "#c8e6c9" }
                   }}
                 >
-                  🟢 Veg
+                  Veg
                 </Button>
                 <Button
                   variant={!form.isVeg ? "contained" : "outlined"}
@@ -493,7 +668,7 @@ export default function RestaurantMenu() {
                     "&:hover": { backgroundColor: "#ffcdd2" }
                   }}
                 >
-                  🔴 Non-veg
+                  Non-veg
                 </Button>
               </Box>
             </Grid>
@@ -502,14 +677,14 @@ export default function RestaurantMenu() {
 
         <DialogActions sx={{ p: 2.5, pt: 1 }}>
           <Button
-            onClick={() => setOpenAddModal(false)}
+            onClick={handleCloseModal}
             variant="outlined"
             sx={{ textTransform: "none", borderColor: "#cbd5e1", color: "#475569", borderRadius: 2 }}
           >
             Cancel
           </Button>
           <Button
-            onClick={handleAddItem}
+            onClick={handleSaveItem}
             disabled={loading}
             variant="contained"
             sx={{
@@ -522,7 +697,13 @@ export default function RestaurantMenu() {
               "&:hover": { backgroundColor: "#e64a19", boxShadow: "none" }
             }}
           >
-            {loading ? <CircularProgress size={20} color="inherit" /> : "Add item"}
+            {loading ? (
+              <CircularProgress size={20} color="inherit" />
+            ) : editingItemId ? (
+              "Save changes"
+            ) : (
+              "Add item"
+            )}
           </Button>
         </DialogActions>
       </Dialog>

@@ -59,6 +59,7 @@ useEffect(() => {
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    localStorage.removeItem("restaurantId");
     window.dispatchEvent(new Event("userUpdated"));
     window.location.href = "/login";
   };

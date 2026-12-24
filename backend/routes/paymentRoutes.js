@@ -35,7 +35,8 @@ router.post("/verify", verifyToken, async (req, res) => {
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
-      orderId
+      orderId,
+      orderIds
     } = req.body;
 
     const body = razorpay_order_id + "|" + razorpay_payment_id;
@@ -48,11 +49,20 @@ router.post("/verify", verifyToken, async (req, res) => {
       return res.status(400).json({ message: "Invalid payment signature" });
     }
 
-    await Order.findByIdAndUpdate(orderId, {
-      paymentStatus:   "Paid",
-      paymentId:       razorpay_payment_id,
-      razorpayOrderId: razorpay_order_id
-    });
+    const idsToUpdate = Array.isArray(orderIds) && orderIds.length > 0
+      ? orderIds
+      : orderId ? [orderId] : [];
+
+    if (idsToUpdate.length > 0) {
+      await Order.updateMany(
+        { _id: { $in: idsToUpdate }, user: req.user.id },
+        {
+          paymentStatus:   "Paid",
+          paymentId:       razorpay_payment_id,
+          razorpayOrderId: razorpay_order_id
+        }
+      );
+    }
 
     res.json({ success: true, message: "Payment verified successfully" });
   } catch (error) {

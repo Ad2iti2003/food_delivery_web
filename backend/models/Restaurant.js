@@ -9,7 +9,9 @@ const restaurantSchema = new mongoose.Schema(
 
   owner: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "User"
+    ref: "User",
+    required: true,
+    unique: true
   },
 
   email: {
@@ -20,7 +22,42 @@ const restaurantSchema = new mongoose.Schema(
 
   address: {
     type: String,
-    required: true
+    default: ""
+  },
+
+  landmark: {
+    type: String,
+    default: ""
+  },
+
+  city: {
+    type: String,
+    default: ""
+  },
+
+  state: {
+    type: String,
+    default: ""
+  },
+
+  pincode: {
+    type: String,
+    default: ""
+  },
+
+  latitude: {
+    type: Number,
+    default: null
+  },
+
+  longitude: {
+    type: Number,
+    default: null
+  },
+
+  openingHours: {
+    type: String,
+    default: ""
   },
 
   phone: {

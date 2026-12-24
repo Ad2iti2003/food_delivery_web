@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   Box, Typography, Card, CardContent, Grid,
   MenuItem, Select, FormControl, InputLabel,
-  Chip, CircularProgress, Alert
+  Chip, CircularProgress, Alert, Button, Paper
 } from "@mui/material";
 
 const statusColors = {
@@ -15,31 +16,42 @@ const statusColors = {
 };
 
 export default function RestaurantOrders() {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [missingProfile, setMissingProfile] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     try {
+      setLoading(true);
+      setError("");
+      setMissingProfile(false);
       const token = localStorage.getItem("token");
       const res = await axios.get(
-        "http://localhost:5000/api/orders/all",
+        "http://localhost:5000/api/orders/restaurant-orders",
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setOrders(res.data);
-    } catch {
-      setError("Failed to load orders.");
+    } catch (err) {
+      if (err.response?.status === 404) {
+        setMissingProfile(true);
+        setError("Please complete your restaurant profile before viewing orders.");
+      } else {
+        setError(err.response?.data?.message || "Failed to load orders.");
+      }
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
   const handleStatusChange = async (id, newStatus) => {
     try {
+      setError("");
       const token = localStorage.getItem("token");
       await axios.put(
         `http://localhost:5000/api/orders/${id}/status`,
@@ -49,8 +61,8 @@ export default function RestaurantOrders() {
       setOrders(orders.map((o) =>
         o._id === id ? { ...o, status: newStatus } : o
       ));
-    } catch {
-      setError("Failed to update status.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to update status.");
     }
   };
 
@@ -58,21 +70,68 @@ export default function RestaurantOrders() {
 
   return (
     <Box>
-      <Typography variant="h4" mb={3}>📦 Restaurant Orders</Typography>
+      <Typography variant="h4" fontWeight="bold" mb={0.5}>
+        Restaurant Orders
+      </Typography>
+      <Typography variant="body2" color="text.secondary" mb={3}>
+        Showing only orders placed for your restaurant.
+      </Typography>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {error && (
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            missingProfile ? (
+              <Button color="inherit" size="small" onClick={() => navigate("/restaurant/profile")}>
+                Go to Profile
+              </Button>
+            ) : (
+              <Button color="inherit" size="small" onClick={fetchOrders}>
+                Retry
+              </Button>
+            )
+          }
+        >
+          {error}
+        </Alert>
+      )}
 
-      {orders.length === 0 ? (
-        <Typography color="text.secondary">No orders yet.</Typography>
+      {!missingProfile && orders.length === 0 ? (
+        <Paper
+          elevation={0}
+          sx={{
+            p: 5,
+            textAlign: "center",
+            borderRadius: 3,
+            border: "1px dashed #d1d5db",
+            backgroundColor: "#fafafa"
+          }}
+        >
+          <Typography variant="h6" color="text.secondary">
+            No orders for your restaurant yet.
+          </Typography>
+          <Typography variant="body2" color="text.secondary" mt={1}>
+            When customers order your dishes, they will appear here separately from other restaurants.
+          </Typography>
+        </Paper>
       ) : (
         <Grid container spacing={3}>
           {orders.map((order) => (
             <Grid item xs={12} md={6} key={order._id}>
-              <Card sx={{ borderRadius: 2 }}>
+              <Card sx={{ borderRadius: 2, border: "1px solid #eaeaea" }} elevation={0}>
                 <CardContent>
-                  <Typography variant="h6">
-                    Order #{order._id.slice(-6).toUpperCase()}
-                  </Typography>
+                  <Box display="flex" justifyContent="space-between" alignItems="center">
+                    <Typography variant="h6" fontWeight="bold">
+                      Order #{order._id.slice(-6).toUpperCase()}
+                    </Typography>
+                    <Chip
+                      label={order.paymentStatus || "Pending"}
+                      size="small"
+                      color={order.paymentStatus === "Paid" ? "success" : "default"}
+                      variant="outlined"
+                    />
+                  </Box>
 
                   <Typography variant="body2" color="text.secondary">
                     {new Date(order.createdAt).toLocaleString()}
@@ -81,6 +140,7 @@ export default function RestaurantOrders() {
                   {order.user && (
                     <Typography mt={1}>
                       <strong>Customer:</strong> {order.user.name} — {order.user.email}
+                      {order.user.phone ? ` (${order.user.phone})` : ""}
                     </Typography>
                   )}
 
@@ -90,7 +150,7 @@ export default function RestaurantOrders() {
                   </Typography>
 
                   <Typography mt={1}>
-                    <strong>Address:</strong> {order.deliveryAddress}
+                    <strong>Delivery Address:</strong> {order.deliveryAddress}
                   </Typography>
 
                   <Typography mt={1}>

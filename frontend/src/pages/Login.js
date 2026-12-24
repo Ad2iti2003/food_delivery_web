@@ -42,6 +42,13 @@ const handleLogin = async (e) => {
     // ✅ save complete user object
     localStorage.setItem("user", JSON.stringify(res.data.user));
 
+    // ✅ keep restaurantId strictly scoped to the logged-in user
+    if (res.data.user?.role === "restaurant" && res.data.user?.restaurantId) {
+      localStorage.setItem("restaurantId", res.data.user.restaurantId);
+    } else {
+      localStorage.removeItem("restaurantId");
+    }
+
     // ✅ notify navbar to update
     window.dispatchEvent(new Event("userUpdated"));
 

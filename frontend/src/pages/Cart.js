@@ -103,14 +103,15 @@ export default function Cart() {
         order_id: razorpayOrder.id,
         handler: async (response) => {
           try {
-            // Step 4 — Verify payment
+            // Step 4 — Verify payment (supports multi-restaurant split orders)
             await axios.post(
               "http://localhost:5000/api/payment/verify",
               {
                 razorpay_order_id:   response.razorpay_order_id,
                 razorpay_payment_id: response.razorpay_payment_id,
                 razorpay_signature:  response.razorpay_signature,
-                orderId:             savedOrder._id
+                orderId:             savedOrder._id,
+                orderIds:            savedOrder.orderIds || [savedOrder._id]
               },
               { headers }
             );
@@ -200,6 +201,11 @@ export default function Cart() {
                 />
                 <Box sx={{ flex: 1, mx: 2 }}>
                   <Typography fontWeight="bold">{item.name}</Typography>
+                  {item.restaurant?.name && (
+                    <Typography variant="caption" color="warning.main" fontWeight="bold" display="block">
+                      {item.restaurant.name}
+                    </Typography>
+                  )}
                   <Typography variant="body2" color="text.secondary">
                     {item.description}
                   </Typography>
