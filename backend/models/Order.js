@@ -30,16 +30,18 @@ const orderSchema = new mongoose.Schema({
   deliveryAddress: { type: String, required: true },
   paymentMethod:   {
     type: String,
-    enum: ["Cash on Delivery", "Online"],
+    enum: ["Cash on Delivery", "UPI QR", "Online"],
     default: "Cash on Delivery"
   },
-  // ✅ new payment fields
+  // Payment fields
   paymentStatus:   {
     type: String,
-    enum: ["Pending", "Paid", "Failed"],
+    enum: ["Pending", "Awaiting Verification", "Paid", "Failed"],
     default: "Pending"
   },
   paymentId:       { type: String, default: "" },
+  upiTxnRef:       { type: String, default: "" },
+  upiUtr:          { type: String, default: "" },
   razorpayOrderId: { type: String, default: "" }
 }, { timestamps: true });
 

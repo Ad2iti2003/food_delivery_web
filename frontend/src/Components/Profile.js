@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Box, Paper, Typography, List, ListItemButton,
   ListItemIcon, ListItemText, Divider
@@ -29,33 +29,64 @@ function Profile() {
   const [isEditingAccount,  setIsEditingAccount]  = useState(false);
   const [isEditingAddress,  setIsEditingAddress]  = useState(false);
   const [newAddress,        setNewAddress]        = useState("");
-  const [address,         setaddress]         = useState([]);
+  const [addresses,         setAddresses]         = useState([]);
   const [accountData,       setAccountData]       = useState({
     name: "", email: "", phone: "", address: ""
   });
 
+  const persistUser = (updated) => {
+    try {
+      const existing = JSON.parse(localStorage.getItem("user")) || {};
+      const merged = { ...existing, ...updated };
+      localStorage.setItem("user", JSON.stringify(merged));
+      window.dispatchEvent(new Event("userUpdated"));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
-  // ✅ Load user from localStorage once on mount
- // Fetch latest user profile from MongoDB
-useEffect(() => {
-  const storedUser = JSON.parse(localStorage.getItem("user"));
-
-  if (storedUser) {
-    setUserName(storedUser.name);
-    setUserEmail(storedUser.email);
-
+  const applyUserData = useCallback((data) => {
+    setUserName(data.name || "Guest User");
+    setUserEmail(data.email || "");
     setAccountData({
-      name: storedUser.name || "",
-      email: storedUser.email || "",
-      phone: storedUser.phone || "",
-      address: storedUser.address || ""
+      name: data.name || "",
+      email: data.email || "",
+      phone: data.phone || "",
+      address: data.address || ""
     });
+    setAddresses(Array.isArray(data.addresses) ? data.addresses : []);
+  }, []);
 
-    setaddress(Array.isArray(storedUser.address) ? storedUser.address : []);
-  }
-}, []);
+  // Fetch latest user profile & saved addresses from MongoDB
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    const storedUser = (() => {
+      try {
+        return JSON.parse(localStorage.getItem("user"));
+      } catch {
+        return null;
+      }
+    })();
 
-  // ✅ Logout handler
+    if (storedUser) {
+      applyUserData(storedUser);
+    }
+
+    if (!token) return;
+
+    fetch("http://localhost:5000/api/user/me", {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) {
+          applyUserData(data);
+          persistUser(data);
+        }
+      })
+      .catch((err) => console.error("Error loading profile:", err));
+  }, [applyUserData]);
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -64,7 +95,6 @@ useEffect(() => {
     window.location.href = "/login";
   };
 
-  // ✅ Menu click handler
   const handleMenuClick = (key) => {
     if (key === "logout") {
       handleLogout();
@@ -79,12 +109,17 @@ useEffect(() => {
   };
 
   const handleAddressChange = (index, field, value) => {
-    setaddress((prev) => {
+    setAddresses((prev) => {
       const updated = [...prev];
       updated[index] = { ...updated[index], [field]: value };
       return updated;
     });
   };
+
+  const getAuthHeaders = () => ({
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${localStorage.getItem("token")}`
+  });
 
   const handleSaveAccount = async () => {
     try {
@@ -93,25 +128,14 @@ useEffect(() => {
         `http://localhost:5000/api/user/update/${storedUser._id}`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: getAuthHeaders(),
           body: JSON.stringify(accountData)
         }
       );
+      if (!res.ok) throw new Error("Update failed");
       const data = await res.json();
-
-      // ✅ merge with existing localStorage user
-      const updatedUser = { ...storedUser, ...data };
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-
-      // ✅ update state with new data
-      setUserName(data.name   || "Guest User");
-      setUserEmail(data.email || "");
-      setAccountData({
-        name:    data.name    || "",
-        email:   data.email   || "",
-        phone:   data.phone   || "",
-        address: data.address || ""
-      });
+      applyUserData(data);
+      persistUser(data);
       setIsEditingAccount(false);
       alert("Profile updated successfully!");
     } catch (error) {
@@ -127,70 +151,102 @@ useEffect(() => {
         `http://localhost:5000/api/user/update/${storedUser._id}`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ address })
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ addresses })
         }
       );
+      if (!res.ok) throw new Error("Update failed");
       const data = await res.json();
-      const updatedUser = { ...storedUser, ...data };
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-      setaddress(data.address || []);
+      applyUserData(data);
+      persistUser(data);
       setIsEditingAddress(false);
-      alert("address updated successfully!");
+      alert("Addresses updated successfully!");
     } catch (error) {
       console.error(error);
+      alert("Failed to update addresses.");
     }
   };
 
   const addNewAddress = async () => {
     if (!newAddress.trim()) return;
-    const addressObj = {
-      fullAddress: newAddress,
-      isPrimary:   address.length === 0
-    };
-    const updatedaddress = [...address, addressObj];
-    setaddress(updatedaddress);
-    setNewAddress("");
     try {
-      const storedUser = JSON.parse(localStorage.getItem("user"));
-      const res = await fetch(
-        `http://localhost:5000/api/user/update/${storedUser._id}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ address: updatedaddress })
-        }
-      );
+      const res = await fetch("http://localhost:5000/api/user/addresses", {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          fullAddress: newAddress.trim(),
+          setAsDefault: addresses.length === 0
+        })
+      });
+      if (!res.ok) throw new Error("Add address failed");
       const data = await res.json();
-      const updatedUser = { ...storedUser, ...data };
-      localStorage.setItem("user", JSON.stringify(updatedUser));
+      setAddresses(data.addresses || []);
+      setAccountData((prev) => ({ ...prev, address: data.address || "" }));
+      persistUser({ addresses: data.addresses, address: data.address });
+      setNewAddress("");
     } catch (error) {
       console.error(error);
+      alert("Failed to add address.");
     }
   };
 
-  const deleteAddress = (index) => {
-    const updated = address.filter((_, i) => i !== index);
-    setaddress(updated);
-    const storedUser = JSON.parse(localStorage.getItem("user"));
-    fetch(`http://localhost:5000/api/user/update/${storedUser._id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ address: updated })
-    });
+  const deleteAddress = async (index) => {
+    const target = addresses[index];
+    if (!target) return;
+
+    if (target._id) {
+      try {
+        const res = await fetch(
+          `http://localhost:5000/api/user/addresses/${target._id}`,
+          {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+          }
+        );
+        if (!res.ok) throw new Error("Delete failed");
+        const data = await res.json();
+        setAddresses(data.addresses || []);
+        setAccountData((prev) => ({ ...prev, address: data.address || "" }));
+        persistUser({ addresses: data.addresses, address: data.address });
+      } catch (error) {
+        console.error(error);
+      }
+      return;
+    }
+
+    const updated = addresses.filter((_, i) => i !== index);
+    setAddresses(updated);
   };
 
-  const setPrimaryAddress = (index) => {
-    const updated = address.map((addr, i) => ({
-      ...addr, isPrimary: i === index
+  const setPrimaryAddress = async (index) => {
+    const target = addresses[index];
+    if (!target) return;
+
+    if (target._id) {
+      try {
+        const res = await fetch(
+          `http://localhost:5000/api/user/addresses/${target._id}/default`,
+          {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
+          }
+        );
+        if (!res.ok) throw new Error("Set default failed");
+        const data = await res.json();
+        setAddresses(data.addresses || []);
+        setAccountData((prev) => ({ ...prev, address: data.address || "" }));
+        persistUser({ addresses: data.addresses, address: data.address });
+      } catch (error) {
+        console.error(error);
+      }
+      return;
+    }
+
+    const updated = addresses.map((addr, i) => ({
+      ...addr,
+      isPrimary: i === index
     }));
-    setaddress(updated);
-    const storedUser = JSON.parse(localStorage.getItem("user"));
-    fetch(`http://localhost:5000/api/user/update/${storedUser._id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ address: updated })
-    });
+    setAddresses(updated);
   };
 
   return (
@@ -209,7 +265,6 @@ useEffect(() => {
           backgroundColor: "#fafafa"
         }}>
           <Box sx={{ p: 2, borderBottom: "1px solid #e0e0e0" }}>
-            {/* ✅ using state variables, no duplicate */}
             <Typography variant="h6" sx={{ mb: 0.5, fontWeight: 600 }}>
               {userName}
             </Typography>
@@ -248,7 +303,7 @@ useEffect(() => {
         <Box sx={{ flex: 1, p: 4 }}>
           {selectedSection === "address" && (
             <Myaddress
-              address={address}
+              address={addresses}
               newAddress={newAddress}
               setNewAddress={setNewAddress}
               addNewAddress={addNewAddress}
@@ -278,4 +333,3 @@ useEffect(() => {
 }
 
 export default Profile;
-

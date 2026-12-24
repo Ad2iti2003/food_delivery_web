@@ -66,13 +66,16 @@ router.post("/", verifyToken, async (req, res) => {
         0
       );
 
+      const allowedMethods = ["Cash on Delivery", "UPI QR", "Online"];
       const order = new Order({
         user: req.user.id,
         restaurant: restKey === "unassigned" ? null : restKey,
         items: restItems,
         totalPrice: restTotal,
         deliveryAddress: deliveryAddress.trim(),
-        paymentMethod: paymentMethod === "Online" ? "Online" : "Cash on Delivery"
+        paymentMethod: allowedMethods.includes(paymentMethod)
+          ? paymentMethod
+          : "Cash on Delivery"
       });
 
       const saved = await order.save();

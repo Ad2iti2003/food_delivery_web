@@ -4,7 +4,7 @@ import {
   Box, Grid, Paper, Typography, Tab, Tabs,
   Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Chip, IconButton,
-  CircularProgress, Alert, Select, MenuItem
+  CircularProgress, Alert, Select, MenuItem, Button
 } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import PeopleIcon from "@mui/icons-material/People";
@@ -92,6 +92,19 @@ export default function AdminDashboard() {
       setOrders(orders.map((o) => o._id === id ? { ...o, status } : o));
     } catch {
       setError("Failed to update order status.");
+    }
+  };
+
+  const handleVerifyPayment = async (id, paymentStatus) => {
+    try {
+      await axios.put(
+        `http://localhost:5000/api/payment/upi/verify-status/${id}`,
+        { paymentStatus },
+        { headers }
+      );
+      setOrders(orders.map((o) => o._id === id ? { ...o, paymentStatus } : o));
+    } catch {
+      setError("Failed to update payment status.");
     }
   };
 
@@ -280,7 +293,50 @@ export default function AdminDashboard() {
                           {order.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}
                         </TableCell>
                         <TableCell>₹{order.totalPrice}</TableCell>
-                        <TableCell>{order.paymentMethod}</TableCell>
+                        <TableCell>
+                          <Typography variant="body2">{order.paymentMethod}</Typography>
+                          <Chip
+                            label={order.paymentStatus || "Pending"}
+                            size="small"
+                            color={
+                              order.paymentStatus === "Paid"
+                                ? "success"
+                                : order.paymentStatus === "Awaiting Verification"
+                                ? "info"
+                                : order.paymentStatus === "Failed"
+                                ? "error"
+                                : "default"
+                            }
+                            sx={{ mt: 0.5, height: 20, fontSize: "0.7rem" }}
+                          />
+                          {order.upiUtr && (
+                            <Typography variant="caption" display="block" color="text.secondary">
+                              UTR: {order.upiUtr}
+                            </Typography>
+                          )}
+                          {order.paymentStatus === "Awaiting Verification" && (
+                            <Box sx={{ display: "flex", gap: 0.5, mt: 0.5 }}>
+                              <Button
+                                size="small"
+                                variant="contained"
+                                color="success"
+                                onClick={() => handleVerifyPayment(order._id, "Paid")}
+                                sx={{ py: 0, px: 1, fontSize: "0.65rem", textTransform: "none", minWidth: 0 }}
+                              >
+                                Mark Paid
+                              </Button>
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="error"
+                                onClick={() => handleVerifyPayment(order._id, "Failed")}
+                                sx={{ py: 0, px: 1, fontSize: "0.65rem", textTransform: "none", minWidth: 0 }}
+                              >
+                                Reject
+                              </Button>
+                            </Box>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <Select
                             size="small"

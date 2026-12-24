@@ -23,13 +23,17 @@ router.post("/register", async (req, res) => {
     const safeRole = role === "restaurant" ? "restaurant" : "user";
 
     // Keep restaurant store address separate from customer delivery address
+    const trimmedUserAddress = safeRole === "restaurant" ? "" : (address || "").trim();
     const user = new User({
       name,
       email,
       password,   // plain password (model will hash it)
       role: safeRole,
       phone,
-      address: safeRole === "restaurant" ? "" : (address || "")
+      address: trimmedUserAddress,
+      addresses: trimmedUserAddress
+        ? [{ fullAddress: trimmedUserAddress, isPrimary: true }]
+        : []
     });
 
     await user.save();

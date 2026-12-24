@@ -138,9 +138,31 @@ export default function MyOrders() {
               <Typography variant="body2" color="text.secondary">
                 Delivery to: {order.deliveryAddress}
               </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Payment: {order.paymentMethod}
-              </Typography>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5, flexWrap: "wrap" }}>
+                <Typography variant="body2" color="text.secondary">
+                  Payment: {order.paymentMethod}
+                </Typography>
+                <Chip
+                  label={order.paymentStatus || "Pending"}
+                  size="small"
+                  color={
+                    order.paymentStatus === "Paid"
+                      ? "success"
+                      : order.paymentStatus === "Awaiting Verification"
+                      ? "info"
+                      : order.paymentStatus === "Failed"
+                      ? "error"
+                      : "default"
+                  }
+                  variant="outlined"
+                  sx={{ height: 20, fontSize: "0.7rem" }}
+                />
+              </Box>
+              {order.upiUtr && (
+                <Typography variant="caption" color="text.secondary" display="block">
+                  UTR: {order.upiUtr}
+                </Typography>
+              )}
             </Box>
             <Typography variant="h6" fontWeight="bold" color="orange">
               ₹{order.totalPrice}

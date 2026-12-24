@@ -128,7 +128,15 @@ export default function RestaurantOrders() {
                     <Chip
                       label={order.paymentStatus || "Pending"}
                       size="small"
-                      color={order.paymentStatus === "Paid" ? "success" : "default"}
+                      color={
+                        order.paymentStatus === "Paid"
+                          ? "success"
+                          : order.paymentStatus === "Awaiting Verification"
+                          ? "info"
+                          : order.paymentStatus === "Failed"
+                          ? "error"
+                          : "default"
+                      }
                       variant="outlined"
                     />
                   </Box>
@@ -155,6 +163,7 @@ export default function RestaurantOrders() {
 
                   <Typography mt={1}>
                     <strong>Payment:</strong> {order.paymentMethod}
+                    {order.upiUtr ? ` (UTR: ${order.upiUtr})` : ""}
                   </Typography>
 
                   <Typography mt={1} color="orange" fontWeight="bold">

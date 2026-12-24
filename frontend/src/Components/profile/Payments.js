@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Typography, Button, Box, Paper, Chip,
   TextField, Radio, RadioGroup, FormControlLabel,
@@ -9,166 +9,240 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import CreditCardIcon from "@mui/icons-material/CreditCard";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import StarIcon from "@mui/icons-material/Star";
+import UpiQrDialog from "../UpiQrDialog";
 
 function Payments() {
   const [paymentMethods, setPaymentMethods] = useState([]);
-  const [showForm, setShowForm]             = useState(false);
-  const [methodType, setMethodType]         = useState("card");
-  const [cardNumber, setCardNumber]         = useState("");
-  const [cardHolder, setCardHolder]         = useState("");
-  const [upiId, setUpiId]                   = useState("");
-  const [loading, setLoading]               = useState(false);
-  const [error, setError]                   = useState("");
-  const [success, setSuccess]               = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [methodType, setMethodType] = useState("upi");
+  const [cardNumber, setCardNumber] = useState("");
+  const [cardHolder, setCardHolder] = useState("");
+  const [upiId, setUpiId] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  const token   = localStorage.getItem("token");
-  const headers = {
-    "Content-Type":  "application/json",
-    "Authorization": `Bearer ${token}`
+  // Dynamic UPI QR verification state
+  const [upiDialogOpen, setUpiDialogOpen] = useState(false);
+  const [upiPaymentData, setUpiPaymentData] = useState(null);
+  const [confirmingUpi, setConfirmingUpi] = useState(false);
+  const [upiError, setUpiError] = useState("");
+
+  const token = localStorage.getItem("token");
+
+  const persistMethods = (methods) => {
+    try {
+      const storedUser = JSON.parse(localStorage.getItem("user")) || {};
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ ...storedUser, paymentMethods: methods })
+      );
+    } catch {
+      // ignore storage errors
+    }
   };
 
-  // ✅ Load payment methods from user
-  useEffect(() => {
-    const storedUser = JSON.parse(localStorage.getItem("user"));
-    if (storedUser?.paymentMethods) {
-      setPaymentMethods(storedUser.paymentMethods);
+  const loadMethods = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await fetch("http://localhost:5000/api/payment/methods", {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPaymentMethods(data.paymentMethods || []);
+        persistMethods(data.paymentMethods || []);
+      }
+    } catch {
+      try {
+        const storedUser = JSON.parse(localStorage.getItem("user"));
+        if (storedUser?.paymentMethods) {
+          setPaymentMethods(storedUser.paymentMethods);
+        }
+      } catch {
+        // ignore
+      }
     }
-  }, []);
+  }, [token]);
 
-  // ✅ Add payment method via Razorpay verification
-  const handleAddMethod = async () => {
-    setError("");
-    setSuccess("");
+  useEffect(() => {
+    loadMethods();
+  }, [loadMethods]);
 
+  const saveMethodToProfile = async () => {
+    const res = await fetch("http://localhost:5000/api/payment/save-method", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        type: methodType,
+        last4: methodType === "card" ? cardNumber.slice(-4) : "",
+        upiId: methodType === "upi" ? upiId.trim() : "",
+        cardHolder: methodType === "card" ? cardHolder.trim() : ""
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || "Failed to save payment method.");
+    }
+    setPaymentMethods(data.paymentMethods || []);
+    persistMethods(data.paymentMethods || []);
+    setShowForm(false);
+    setCardNumber("");
+    setCardHolder("");
+    setUpiId("");
+  };
+
+  const validateMethodForm = () => {
     if (methodType === "card") {
       if (!cardNumber || cardNumber.length < 16) {
         setError("Please enter a valid 16-digit card number");
-        return;
+        return false;
       }
       if (!cardHolder.trim()) {
         setError("Please enter card holder name");
-        return;
+        return false;
       }
     }
+    if (methodType === "upi" && !upiId.includes("@")) {
+      setError("Please enter a valid UPI ID (e.g. name@upi)");
+      return false;
+    }
+    return true;
+  };
 
-    if (methodType === "upi") {
-      if (!upiId.includes("@")) {
-        setError("Please enter a valid UPI ID (e.g. name@upi)");
-        return;
-      }
-    }
+  const handleSaveDirect = async () => {
+    setError("");
+    setSuccess("");
+    if (!validateMethodForm()) return;
 
     try {
       setLoading(true);
-
-      // ✅ Create small Razorpay order for verification (₹1)
-      const orderRes = await fetch(
-        "http://localhost:5000/api/payment/create-order",
-        {
-          method:  "POST",
-          headers,
-          body:    JSON.stringify({ amount: 1 })
-        }
-      );
-      const razorpayOrder = await orderRes.json();
-
-      const storedUser = JSON.parse(localStorage.getItem("user"));
-
-      // ✅ Open Razorpay for verification
-      const options = {
-        key:         process.env.REACT_APP_RAZORPAY_KEY_ID,
-        amount:      razorpayOrder.amount,
-        currency:    "INR",
-        name:        "FoodWagon",
-        description: "Payment method verification (₹1 refundable)",
-        order_id:    razorpayOrder.id,
-        handler: async (response) => {
-          try {
-            // ✅ Save payment method to profile
-            const saveRes = await fetch(
-              "http://localhost:5000/api/payment/save-method",
-              {
-                method:  "POST",
-                headers,
-                body:    JSON.stringify({
-                  type:       methodType,
-                  last4:      methodType === "card" ? cardNumber.slice(-4) : "",
-                  upiId:      methodType === "upi"  ? upiId : "",
-                  cardHolder: methodType === "card" ? cardHolder : ""
-                })
-              }
-            );
-            const saveData = await saveRes.json();
-
-            if (saveData.paymentMethods) {
-              setPaymentMethods(saveData.paymentMethods);
-              // ✅ update localStorage
-              const updatedUser = {
-                ...storedUser,
-                paymentMethods: saveData.paymentMethods
-              };
-              localStorage.setItem("user", JSON.stringify(updatedUser));
-            }
-
-            setSuccess("✅ Payment method added successfully!");
-            setShowForm(false);
-            setCardNumber("");
-            setCardHolder("");
-            setUpiId("");
-          } catch {
-            setError("Failed to save payment method.");
-          }
-        },
-        prefill: {
-          name:  storedUser?.name  || "",
-          email: storedUser?.email || ""
-        },
-        theme: { color: "#FF8C00" }
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.on("payment.failed", () => {
-        setError("Payment verification failed. Please try again.");
-      });
-      rzp.open();
-
+      await saveMethodToProfile();
+      setSuccess("Payment method saved!");
     } catch (err) {
-      setError("Failed to initiate verification.");
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   };
 
-  // ✅ Delete payment method
-  const handleDelete = async (methodId) => {
+  const handleVerifyWithUpiQr = async () => {
+    setError("");
+    setSuccess("");
+    setUpiError("");
+    if (!validateMethodForm()) return;
+
     try {
+      setLoading(true);
+      const res = await fetch("http://localhost:5000/api/payment/upi/create-qr", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ purpose: "verify" })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to generate QR.");
+      setUpiPaymentData(data);
+      setUpiDialogOpen(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmVerifyUpi = async (utr) => {
+    try {
+      setConfirmingUpi(true);
+      setUpiError("");
+      const res = await fetch("http://localhost:5000/api/payment/upi/confirm", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          purpose: "verify",
+          transactionRef: upiPaymentData?.transactionRef,
+          utr
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Verification failed.");
+
+      await saveMethodToProfile();
+      setUpiDialogOpen(false);
+      setUpiPaymentData(null);
+      setSuccess("Payment method verified via UPI QR and saved!");
+    } catch (err) {
+      setUpiError(err.message);
+    } finally {
+      setConfirmingUpi(false);
+    }
+  };
+
+  const handleSetPrimary = async (methodId) => {
+    try {
+      setError("");
       const res = await fetch(
-        `http://localhost:5000/api/payment/delete-method/${methodId}`,
-        { method: "DELETE", headers }
+        `http://localhost:5000/api/payment/set-primary/${methodId}`,
+        {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${token}` }
+        }
       );
       const data = await res.json();
-      setPaymentMethods(data.paymentMethods);
+      if (!res.ok) throw new Error(data.message || "Failed to update primary method.");
+      setPaymentMethods(data.paymentMethods || []);
+      persistMethods(data.paymentMethods || []);
+      setSuccess("Primary payment method updated.");
+    } catch (err) {
+      setError(err.message || "Failed to update primary method.");
+    }
+  };
 
-      // ✅ update localStorage
-      const storedUser = JSON.parse(localStorage.getItem("user"));
-      localStorage.setItem("user", JSON.stringify({
-        ...storedUser,
-        paymentMethods: data.paymentMethods
-      }));
+  const handleDelete = async (methodId) => {
+    try {
+      setError("");
+      const res = await fetch(
+        `http://localhost:5000/api/payment/delete-method/${methodId}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` }
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to remove payment method.");
+      setPaymentMethods(data.paymentMethods || []);
+      persistMethods(data.paymentMethods || []);
       setSuccess("Payment method removed.");
-    } catch {
-      setError("Failed to remove payment method.");
+    } catch (err) {
+      setError(err.message || "Failed to remove payment method.");
     }
   };
 
   return (
     <>
-      <Typography variant="h6" sx={{ mb: 3 }}>
-        Saved Payment Methods
-      </Typography>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
+        <Typography variant="h6">Saved Payment Methods</Typography>
+        <Chip label="Dynamic UPI QR Ready" color="success" size="small" variant="outlined" />
+      </Box>
 
-      {error   && <Alert severity="error"   sx={{ mb: 2 }}>{error}</Alert>}
-      {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>
+          {error}
+        </Alert>
+      )}
+      {success && (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess("")}>
+          {success}
+        </Alert>
+      )}
 
       {/* Saved Methods List */}
       {paymentMethods.length === 0 ? (
@@ -177,17 +251,24 @@ function Payments() {
         </Typography>
       ) : (
         paymentMethods.map((method) => (
-          <Paper key={method._id} sx={{
-            p: 2, mb: 2, display: "flex",
-            alignItems: "center", justifyContent: "space-between",
-            border: method.isPrimary ? "1px solid #ff9800" : "1px solid #eee",
-            borderRadius: 2
-          }}>
+          <Paper
+            key={method._id}
+            sx={{
+              p: 2,
+              mb: 2,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              border: method.isPrimary ? "1px solid #ff9800" : "1px solid #eee",
+              borderRadius: 2
+            }}
+          >
             <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-              {method.type === "card"
-                ? <CreditCardIcon sx={{ color: "#1976d2", fontSize: 32 }} />
-                : <AccountBalanceIcon sx={{ color: "#4caf50", fontSize: 32 }} />
-              }
+              {method.type === "card" ? (
+                <CreditCardIcon sx={{ color: "#1976d2", fontSize: 32 }} />
+              ) : (
+                <AccountBalanceIcon sx={{ color: "#4caf50", fontSize: 32 }} />
+              )}
               <Box>
                 {method.type === "card" ? (
                   <>
@@ -205,24 +286,24 @@ function Payments() {
             </Box>
 
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              {method.isPrimary && (
-                <Chip
-                  icon={<StarIcon />}
-                  label="Primary"
+              {method.isPrimary ? (
+                <Chip icon={<StarIcon />} label="Primary" size="small" color="warning" />
+              ) : (
+                <Button
                   size="small"
-                  color="warning"
-                />
+                  variant="text"
+                  onClick={() => handleSetPrimary(method._id)}
+                  sx={{ textTransform: "none", fontSize: "0.78rem" }}
+                >
+                  Set Primary
+                </Button>
               )}
               <Chip
                 label={method.type === "card" ? "Card" : "UPI"}
                 size="small"
                 color={method.type === "card" ? "primary" : "success"}
               />
-              <IconButton
-                color="error"
-                size="small"
-                onClick={() => handleDelete(method._id)}
-              >
+              <IconButton color="error" size="small" onClick={() => handleDelete(method._id)}>
                 <DeleteIcon fontSize="small" />
               </IconButton>
             </Box>
@@ -245,12 +326,14 @@ function Payments() {
               onChange={(e) => setMethodType(e.target.value)}
             >
               <FormControlLabel
-                value="card" control={<Radio color="warning" />}
-                label="Credit / Debit Card"
+                value="upi"
+                control={<Radio color="warning" />}
+                label="UPI"
               />
               <FormControlLabel
-                value="upi" control={<Radio color="warning" />}
-                label="UPI"
+                value="card"
+                control={<Radio color="warning" />}
+                label="Credit / Debit Card"
               />
             </RadioGroup>
           </FormControl>
@@ -290,21 +373,23 @@ function Payments() {
 
           <Divider sx={{ mb: 2 }} />
 
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            ₹1 will be charged for verification and refunded immediately.
-          </Typography>
-
-          <Box sx={{ display: "flex", gap: 2 }}>
+          <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
             <Button
               variant="contained"
-              onClick={handleAddMethod}
+              onClick={handleSaveDirect}
               disabled={loading}
-              sx={{ backgroundColor: "#ff9800" }}
+              sx={{ backgroundColor: "#ff9800", textTransform: "none" }}
             >
-              {loading
-                ? <CircularProgress size={20} color="inherit" />
-                : "Verify & Save"
-              }
+              {loading ? <CircularProgress size={20} color="inherit" /> : "Save Method"}
+            </Button>
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={handleVerifyWithUpiQr}
+              disabled={loading}
+              sx={{ textTransform: "none" }}
+            >
+              Verify with ₹1 UPI QR
             </Button>
             <Button
               variant="outlined"
@@ -315,11 +400,11 @@ function Payments() {
                 setCardHolder("");
                 setUpiId("");
               }}
+              sx={{ textTransform: "none" }}
             >
               Cancel
             </Button>
           </Box>
-          
         </Paper>
       ) : (
         <Button
@@ -330,6 +415,19 @@ function Payments() {
           + Add Payment Method
         </Button>
       )}
+
+      <UpiQrDialog
+        open={upiDialogOpen}
+        paymentData={upiPaymentData}
+        confirming={confirmingUpi}
+        error={upiError}
+        onConfirm={handleConfirmVerifyUpi}
+        onCancel={() => {
+          setUpiDialogOpen(false);
+          setUpiPaymentData(null);
+          setUpiError("");
+        }}
+      />
     </>
   );
 }
