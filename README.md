@@ -2,8 +2,8 @@
 
 A full-stack **MERN** multi-vendor food delivery platform featuring geolocation-based nearby restaurant discovery, strictly isolated restaurant profiles/menus/orders, smart profile-synced delivery addresses, **dynamic UPI / QR code payments**, and role-based dashboards for **Customers**, **Restaurant Owners**, and **Admins**.
 
-- **Live Frontend:** [https://foodwagon-app.vercel.app](https://foodwagon-app.vercel.app)
-- **Repository:** [https://github.com/Ad2iti2003/food_delivery_web](https://github.com/Ad2iti2003/food_delivery_web)
+**Live demo :** [https://foodwagon-app.vercel.app](https://foodwagon-app.vercel.app)
+
 
 ---
 
