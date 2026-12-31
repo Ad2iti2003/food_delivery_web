@@ -232,3 +232,5 @@ In development, [frontend/src/config.js](frontend/src/config.js) automatically t
 - Dynamic pricing / discount prediction
 - AI food assistant chatbot
 - Automated UPI payment webhook verification (note: `razorpay` remains installed in `backend/package.json` but is unused in the active checkout flow)
+
+Live Demo - https://foodwagon-app.vercel.app/
