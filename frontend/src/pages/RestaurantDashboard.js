@@ -14,6 +14,7 @@ import {
   CssBaseline,
   Divider
 } from "@mui/material";
+import API_BASE_URL from "../config";
 
 const drawerWidth = 240;
 
@@ -31,7 +32,7 @@ export default function RestaurantDashboard() {
       }
 
       try {
-        const res = await fetch("http://localhost:5000/api/restaurant/my-profile", {
+        const res = await fetch(`${API_BASE_URL}/api/restaurant/my-profile`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {

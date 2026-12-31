@@ -20,6 +20,7 @@ import LocationOnIcon from "@mui/icons-material/LocationOn";
 import RestaurantIcon from "@mui/icons-material/Restaurant";
 import AddBusinessIcon from "@mui/icons-material/AddBusiness";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import API_BASE_URL from "../config";
 
 export default function FeaturedRestaurants({
   restaurants = [],
@@ -196,7 +197,7 @@ export default function FeaturedRestaurants({
                   <CardMedia
                     component="img"
                     height="170"
-                    image={`http://localhost:5000${r.image}`}
+                    image={`${API_BASE_URL}${r.image}`}
                     alt={r.name}
                     sx={{ objectFit: "cover" }}
                   />

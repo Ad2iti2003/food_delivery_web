@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import API_BASE_URL from "../config";
 
 function MenuPage() {
   const [menu, setMenu] = useState([]);
 
   useEffect(() => {
-    axios.get("http://localhost:5000/api/menu")
+    axios.get(`${API_BASE_URL}/api/menu`)
       .then(res => setMenu(res.data))
       .catch(console.error);
   }, []);

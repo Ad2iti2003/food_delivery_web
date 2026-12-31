@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import {
   Box, Grid, Paper, Typography, Tab, Tabs,
@@ -11,6 +11,7 @@ import PeopleIcon from "@mui/icons-material/People";
 import RestaurantIcon from "@mui/icons-material/Restaurant";
 import ShoppingBagIcon from "@mui/icons-material/ShoppingBag";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
+import API_BASE_URL from "../config";
 
 const statusColors = {
   "Pending":          "warning",
@@ -50,17 +51,14 @@ export default function AdminDashboard() {
   const token = localStorage.getItem("token");
   const headers = { Authorization: `Bearer ${token}` };
 
-  useEffect(() => {
-    fetchAll();
-  }, []);
-
-  const fetchAll = async () => {
+  const fetchAll = useCallback(async () => {
     try {
       setLoading(true);
+      const authHeaders = { Authorization: `Bearer ${token}` };
       const [statsRes, usersRes, ordersRes] = await Promise.all([
-        axios.get("http://localhost:5000/api/admin/stats",  { headers }),
-        axios.get("http://localhost:5000/api/admin/users",  { headers }),
-        axios.get("http://localhost:5000/api/admin/orders", { headers })
+        axios.get(`${API_BASE_URL}/api/admin/stats`,  { headers: authHeaders }),
+        axios.get(`${API_BASE_URL}/api/admin/users`,  { headers: authHeaders }),
+        axios.get(`${API_BASE_URL}/api/admin/orders`, { headers: authHeaders })
       ]);
       setStats(statsRes.data);
       setUsers(usersRes.data);
@@ -70,12 +68,16 @@ export default function AdminDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token]);
+
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
 
   const handleDeleteUser = async (id) => {
     if (!window.confirm("Are you sure you want to delete this user?")) return;
     try {
-      await axios.delete(`http://localhost:5000/api/admin/users/${id}`, { headers });
+      await axios.delete(`${API_BASE_URL}/api/admin/users/${id}`, { headers });
       setUsers(users.filter((u) => u._id !== id));
     } catch {
       setError("Failed to delete user.");
@@ -85,7 +87,7 @@ export default function AdminDashboard() {
   const handleStatusChange = async (id, status) => {
     try {
       await axios.put(
-        `http://localhost:5000/api/admin/orders/${id}`,
+        `${API_BASE_URL}/api/admin/orders/${id}`,
         { status },
         { headers }
       );
@@ -98,7 +100,7 @@ export default function AdminDashboard() {
   const handleVerifyPayment = async (id, paymentStatus) => {
     try {
       await axios.put(
-        `http://localhost:5000/api/payment/upi/verify-status/${id}`,
+        `${API_BASE_URL}/api/payment/upi/verify-status/${id}`,
         { paymentStatus },
         { headers }
       );

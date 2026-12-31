@@ -22,6 +22,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
 import RestaurantIcon from "@mui/icons-material/Restaurant";
 import { useCart } from "../Context/CartContext";
+import API_BASE_URL from "../config";
 
 export default function Restaurant() {
   const { id } = useParams();
@@ -47,8 +48,8 @@ export default function Restaurant() {
         setLoading(true);
         setError("");
         const [restRes, menuRes] = await Promise.all([
-          axios.get(`http://localhost:5000/api/restaurant/${id}`),
-          axios.get(`http://localhost:5000/api/restaurant/${id}/menu`)
+          axios.get(`${API_BASE_URL}/api/restaurant/${id}`),
+          axios.get(`${API_BASE_URL}/api/restaurant/${id}/menu`)
         ]);
         setRestaurant(restRes.data);
         setMenu(menuRes.data);
@@ -117,7 +118,7 @@ export default function Restaurant() {
         }}
       >
         <Avatar
-          src={restaurant.image ? `http://localhost:5000${restaurant.image}` : ""}
+          src={restaurant.image ? `${API_BASE_URL}${restaurant.image}` : ""}
           sx={{
             width: 96,
             height: 96,
@@ -203,7 +204,7 @@ export default function Restaurant() {
                   <CardMedia
                     component="img"
                     height="170"
-                    image={`http://localhost:5000${item.image}`}
+                    image={`${API_BASE_URL}${item.image}`}
                     alt={item.name}
                     sx={{ objectFit: "cover" }}
                   />

@@ -14,6 +14,7 @@ import {
 } from "@mui/material";
 import AddShoppingCartIcon from "@mui/icons-material/AddShoppingCart";
 import { useCart } from "../Context/CartContext";
+import API_BASE_URL from "../config";
 
 export default function PopularItems({
   items: propItems,
@@ -36,7 +37,7 @@ export default function PopularItems({
   useEffect(() => {
     if (propItems === undefined) {
       axios
-        .get("http://localhost:5000/api/menu")
+        .get(`${API_BASE_URL}/api/menu`)
         .then((res) => setFallbackItems(res.data))
         .catch((err) => console.error("Error fetching popular items:", err));
     }
@@ -86,7 +87,7 @@ export default function PopularItems({
                   <CardMedia
                     component="img"
                     height="140"
-                    image={`http://localhost:5000${item.image}`}
+                    image={`${API_BASE_URL}${item.image}`}
                     alt={item.name}
                     sx={{ objectFit: "cover" }}
                   />

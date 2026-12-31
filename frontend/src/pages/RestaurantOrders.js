@@ -6,6 +6,7 @@ import {
   MenuItem, Select, FormControl, InputLabel,
   Chip, CircularProgress, Alert, Button, Paper
 } from "@mui/material";
+import API_BASE_URL from "../config";
 
 const statusColors = {
   "Pending":          "warning",
@@ -29,7 +30,7 @@ export default function RestaurantOrders() {
       setMissingProfile(false);
       const token = localStorage.getItem("token");
       const res = await axios.get(
-        "http://localhost:5000/api/orders/restaurant-orders",
+        `${API_BASE_URL}/api/orders/restaurant-orders`,
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setOrders(res.data);
@@ -54,7 +55,7 @@ export default function RestaurantOrders() {
       setError("");
       const token = localStorage.getItem("token");
       await axios.put(
-        `http://localhost:5000/api/orders/${id}/status`,
+        `${API_BASE_URL}/api/orders/${id}/status`,
         { status: newStatus },
         { headers: { Authorization: `Bearer ${token}` } }
       );

@@ -4,6 +4,7 @@ import {
   Box, Typography, Paper, Chip,
   Divider, CircularProgress
 } from "@mui/material";
+import API_BASE_URL from "../config";
 
 const statusColors = {
   "Pending":          "warning",
@@ -22,7 +23,7 @@ export default function MyOrders() {
       try {
         const token = localStorage.getItem("token");
         const res = await axios.get(
-          "http://localhost:5000/api/orders/my-orders",
+          `${API_BASE_URL}/api/orders/my-orders`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         setOrders(res.data);
@@ -105,7 +106,7 @@ export default function MyOrders() {
                 <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                   {item.image && (
                     <Box component="img"
-                      src={`http://localhost:5000${item.image}`}
+                      src={`${API_BASE_URL}${item.image}`}
                       alt={item.name}
                       sx={{ width: 50, height: 50, borderRadius: 1, objectFit: "cover" }}
                     />

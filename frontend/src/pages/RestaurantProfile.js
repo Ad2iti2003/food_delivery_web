@@ -14,6 +14,7 @@ import MyLocationIcon from "@mui/icons-material/MyLocation";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import EditIcon from "@mui/icons-material/Edit";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import API_BASE_URL from "../config";
 
 const EMPTY_PROFILE = {
   name: "",
@@ -61,7 +62,7 @@ export default function RestaurantProfile() {
 
     try {
       setFetching(true);
-      const res = await fetch("http://localhost:5000/api/restaurant/my-profile", {
+      const res = await fetch(`${API_BASE_URL}/api/restaurant/my-profile`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
@@ -85,7 +86,7 @@ export default function RestaurantProfile() {
         setProfile(loaded);
         setSavedProfile(loaded);
         setHasProfile(true);
-        setImagePreview(data.image ? `http://localhost:5000${data.image}` : "");
+        setImagePreview(data.image ? `${API_BASE_URL}${data.image}` : "");
         setImageFile(null);
         setIsEditing(false);
 
@@ -203,7 +204,7 @@ export default function RestaurantProfile() {
   const handleCancelEdit = () => {
     if (savedProfile) {
       setProfile(savedProfile);
-      setImagePreview(savedProfile.image ? `http://localhost:5000${savedProfile.image}` : "");
+      setImagePreview(savedProfile.image ? `${API_BASE_URL}${savedProfile.image}` : "");
     }
     setImageFile(null);
     setIsEditing(false);
@@ -225,7 +226,7 @@ export default function RestaurantProfile() {
     setMessage({ text: "", type: "" });
 
     try {
-      const url = "http://localhost:5000/api/restaurant/my-profile";
+      const url = `${API_BASE_URL}/api/restaurant/my-profile`;
       const method = hasProfile ? "PUT" : "POST";
 
       const formData = new FormData();
@@ -280,7 +281,7 @@ export default function RestaurantProfile() {
       setSavedProfile(updated);
       setHasProfile(true);
       setImageFile(null);
-      setImagePreview(data.image ? `http://localhost:5000${data.image}` : "");
+      setImagePreview(data.image ? `${API_BASE_URL}${data.image}` : "");
 
       if (data._id) {
         localStorage.setItem("restaurantId", data._id);

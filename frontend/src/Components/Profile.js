@@ -13,6 +13,7 @@ import Myaddress from "./profile/MyAddresses";
 import MyOrders from "./profile/MyOrders";
 import Payments from "./profile/Payments";
 import AccountDetails from "./profile/AccountDetails";
+import API_BASE_URL from "../config";
 
 function Profile() {
   const [userName, setUserName] = useState("Guest User");
@@ -74,7 +75,7 @@ function Profile() {
 
     if (!token) return;
 
-    fetch("http://localhost:5000/api/user/me", {
+    fetch(`${API_BASE_URL}/api/user/me`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then((res) => (res.ok ? res.json() : null))
@@ -125,7 +126,7 @@ function Profile() {
     try {
       const storedUser = JSON.parse(localStorage.getItem("user"));
       const res = await fetch(
-        `http://localhost:5000/api/user/update/${storedUser._id}`,
+        `${API_BASE_URL}/api/user/update/${storedUser._id}`,
         {
           method: "PUT",
           headers: getAuthHeaders(),
@@ -148,7 +149,7 @@ function Profile() {
     try {
       const storedUser = JSON.parse(localStorage.getItem("user"));
       const res = await fetch(
-        `http://localhost:5000/api/user/update/${storedUser._id}`,
+        `${API_BASE_URL}/api/user/update/${storedUser._id}`,
         {
           method: "PUT",
           headers: getAuthHeaders(),
@@ -170,7 +171,7 @@ function Profile() {
   const addNewAddress = async () => {
     if (!newAddress.trim()) return;
     try {
-      const res = await fetch("http://localhost:5000/api/user/addresses", {
+      const res = await fetch(`${API_BASE_URL}/api/user/addresses`, {
         method: "POST",
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -197,7 +198,7 @@ function Profile() {
     if (target._id) {
       try {
         const res = await fetch(
-          `http://localhost:5000/api/user/addresses/${target._id}`,
+          `${API_BASE_URL}/api/user/addresses/${target._id}`,
           {
             method: "DELETE",
             headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
@@ -225,7 +226,7 @@ function Profile() {
     if (target._id) {
       try {
         const res = await fetch(
-          `http://localhost:5000/api/user/addresses/${target._id}/default`,
+          `${API_BASE_URL}/api/user/addresses/${target._id}/default`,
           {
             method: "PUT",
             headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }

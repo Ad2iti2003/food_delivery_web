@@ -27,6 +27,7 @@ import { useCart } from "../Context/CartContext";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import UpiQrDialog from "../Components/UpiQrDialog";
+import API_BASE_URL from "../config";
 
 export default function Cart() {
   const {
@@ -71,7 +72,7 @@ export default function Cart() {
   // Fetch public UPI merchant config from backend
   useEffect(() => {
     axios
-      .get("http://localhost:5000/api/payment/config")
+      .get(`${API_BASE_URL}/api/payment/config`)
       .then((res) => setPaymentConfig(res.data))
       .catch(() => {});
   }, []);
@@ -114,7 +115,7 @@ export default function Cart() {
     const loadUserAddresses = async () => {
       try {
         setLoadingAddresses(true);
-        const res = await axios.get("http://localhost:5000/api/user/me", {
+        const res = await axios.get(`${API_BASE_URL}/api/user/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const user = res.data;
@@ -151,7 +152,7 @@ export default function Cart() {
     try {
       setError("");
       const res = await axios.put(
-        `http://localhost:5000/api/user/addresses/${addressId}/default`,
+        `${API_BASE_URL}/api/user/addresses/${addressId}/default`,
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -227,7 +228,7 @@ export default function Cart() {
       setSavingAddress(true);
       setError("");
       const res = await axios.post(
-        "http://localhost:5000/api/user/addresses",
+        `${API_BASE_URL}/api/user/addresses`,
         {
           fullAddress: trimmed,
           setAsDefault: setAsDefault || savedAddresses.length === 0
@@ -264,7 +265,7 @@ export default function Cart() {
     }));
 
     const res = await axios.post(
-      "http://localhost:5000/api/orders",
+      `${API_BASE_URL}/api/orders`,
       {
         items:           orderItems,
         totalPrice,
@@ -306,7 +307,7 @@ export default function Cart() {
 
       // Step 2 — Generate dynamic UPI QR code using authoritative server-side total
       const { data: qrData } = await axios.post(
-        "http://localhost:5000/api/payment/upi/create-qr",
+        `${API_BASE_URL}/api/payment/upi/create-qr`,
         { orderIds },
         { headers }
       );
@@ -326,7 +327,7 @@ export default function Cart() {
       setUpiError("");
 
       const res = await axios.post(
-        "http://localhost:5000/api/payment/upi/confirm",
+        `${API_BASE_URL}/api/payment/upi/confirm`,
         {
           orderIds: pendingOrderIds,
           transactionRef: upiPaymentData?.transactionRef,
@@ -357,7 +358,7 @@ export default function Cart() {
     if (pendingOrderIds.length > 0) {
       await axios
         .post(
-          "http://localhost:5000/api/payment/upi/cancel",
+          `${API_BASE_URL}/api/payment/upi/cancel`,
           { orderIds: pendingOrderIds },
           { headers }
         )
@@ -438,7 +439,7 @@ export default function Cart() {
                 <Box
                   component="img"
                   src={item.image
-                    ? `http://localhost:5000${item.image}`
+                    ? `${API_BASE_URL}${item.image}`
                     : "https://img.icons8.com/color/96/food.png"}
                   alt={item.name}
                   sx={{ width: 70, height: 70, borderRadius: 2, objectFit: "cover" }}

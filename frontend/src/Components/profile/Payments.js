@@ -10,6 +10,7 @@ import CreditCardIcon from "@mui/icons-material/CreditCard";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import StarIcon from "@mui/icons-material/Star";
 import UpiQrDialog from "../UpiQrDialog";
+import API_BASE_URL from "../../config";
 
 function Payments() {
   const [paymentMethods, setPaymentMethods] = useState([]);
@@ -45,7 +46,7 @@ function Payments() {
   const loadMethods = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch("http://localhost:5000/api/payment/methods", {
+      const res = await fetch(`${API_BASE_URL}/api/payment/methods`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
@@ -70,7 +71,7 @@ function Payments() {
   }, [loadMethods]);
 
   const saveMethodToProfile = async () => {
-    const res = await fetch("http://localhost:5000/api/payment/save-method", {
+    const res = await fetch(`${API_BASE_URL}/api/payment/save-method`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -137,7 +138,7 @@ function Payments() {
 
     try {
       setLoading(true);
-      const res = await fetch("http://localhost:5000/api/payment/upi/create-qr", {
+      const res = await fetch(`${API_BASE_URL}/api/payment/upi/create-qr`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -160,7 +161,7 @@ function Payments() {
     try {
       setConfirmingUpi(true);
       setUpiError("");
-      const res = await fetch("http://localhost:5000/api/payment/upi/confirm", {
+      const res = await fetch(`${API_BASE_URL}/api/payment/upi/confirm`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -190,7 +191,7 @@ function Payments() {
     try {
       setError("");
       const res = await fetch(
-        `http://localhost:5000/api/payment/set-primary/${methodId}`,
+        `${API_BASE_URL}/api/payment/set-primary/${methodId}`,
         {
           method: "PUT",
           headers: { Authorization: `Bearer ${token}` }
@@ -210,7 +211,7 @@ function Payments() {
     try {
       setError("");
       const res = await fetch(
-        `http://localhost:5000/api/payment/delete-method/${methodId}`,
+        `${API_BASE_URL}/api/payment/delete-method/${methodId}`,
         {
           method: "DELETE",
           headers: { Authorization: `Bearer ${token}` }

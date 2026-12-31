@@ -8,6 +8,7 @@ import Categories from "../Components/Categories";
 import PromoBanner from "../Components/PromoBanner";
 import AppInstall from "../Components/AppInstall";
 import Footer from "../Components/Footer";
+import API_BASE_URL from "../config";
 
 export default function Home() {
   const resultsRef = useRef(null);
@@ -36,7 +37,7 @@ export default function Home() {
         params.q = q;
       }
 
-      const res = await axios.get("http://localhost:5000/api/restaurant/nearby", {
+      const res = await axios.get(`${API_BASE_URL}/api/restaurant/nearby`, {
         params
       });
 

@@ -28,6 +28,7 @@ import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
 import ImageIcon from "@mui/icons-material/Image";
 import CloseIcon from "@mui/icons-material/Close";
+import API_BASE_URL from "../config";
 
 const CATEGORIES = ["Starters", "Main Course", "Breads", "Desserts", "Beverages"];
 
@@ -76,7 +77,7 @@ export default function RestaurantMenu() {
       setFetching(true);
       setError("");
       setMissingProfile(false);
-      const res = await axios.get("http://localhost:5000/api/menu/my-menu", {
+      const res = await axios.get(`${API_BASE_URL}/api/menu/my-menu`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setMenuItems(res.data);
@@ -147,7 +148,7 @@ export default function RestaurantMenu() {
       isVeg: item.isVeg !== false
     });
     setImageFile(null);
-    setImagePreview(item.image ? `http://localhost:5000${item.image}` : "");
+    setImagePreview(item.image ? `${API_BASE_URL}${item.image}` : "");
     setError("");
     setOpenModal(true);
   };
@@ -183,7 +184,7 @@ export default function RestaurantMenu() {
 
       if (editingItemId) {
         const res = await axios.put(
-          `http://localhost:5000/api/menu/${editingItemId}`,
+          `${API_BASE_URL}/api/menu/${editingItemId}`,
           formData,
           {
             headers: {
@@ -199,7 +200,7 @@ export default function RestaurantMenu() {
         setMenuItems(updatedMenu);
         setSuccess("Menu item updated successfully!");
       } else {
-        const res = await axios.post("http://localhost:5000/api/menu", formData, {
+        const res = await axios.post(`${API_BASE_URL}/api/menu`, formData, {
           headers: {
             ...getAuthHeaders(),
             "Content-Type": "multipart/form-data"
@@ -230,7 +231,7 @@ export default function RestaurantMenu() {
 
     try {
       setError("");
-      await axios.delete(`http://localhost:5000/api/menu/${itemId}`, {
+      await axios.delete(`${API_BASE_URL}/api/menu/${itemId}`, {
         headers: getAuthHeaders()
       });
       setMenuItems(menuItems.filter((i) => (i._id || i.id) !== itemId));
@@ -401,7 +402,7 @@ export default function RestaurantMenu() {
                   <CardMedia
                     component="img"
                     height="180"
-                    image={`http://localhost:5000${item.image}`}
+                    image={`${API_BASE_URL}${item.image}`}
                     alt={item.name}
                     sx={{ objectFit: "cover" }}
                   />
